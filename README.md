@@ -44,7 +44,7 @@ src/
 2. **Metadata & No-JS Fallback:** Update the `<title>`, `<meta name="description">`, Open Graph/Twitter tags, and `<noscript>` fallback block in [index.html](index.html) to match your own name and bio.
 3. **Resume PDF:** Drop your resume file at `public/resume.pdf` (or update `PROFILE.resumeUrl` in [src/data/portfolio.ts](src/data/portfolio.ts)).
 4. **Contact Form Endpoint:** Set `PROFILE.formspreeEndpoint` in [src/data/portfolio.ts](src/data/portfolio.ts) to your Formspree URL to enable direct `POST` submissions. Leaving it empty keeps the `Compose in Email Client` `mailto:` fallback active.
-5. **Project Covers:** Replace `public/assets/project-1.png` through `project-4.png` (`16:10`, ~`960×600`) with your own project screenshots or artwork.
+5. **Project Covers:** Replace `public/assets/project-1.webp` through `project-4.webp` (`16:10`, ~`960×600`) with your own project screenshots or artwork.
 
 ## Visual Tuning Guide
 

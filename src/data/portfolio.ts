@@ -39,7 +39,7 @@ export interface ProfileData {
 
 export const PROFILE: ProfileData = {
   name: 'Devon Sato', // TODO: REPLACE
-  brandTag: 'DEVON SATO // LOG', // TODO: REPLACE
+  brandTag: 'Devon Sato', // TODO: REPLACE
   role: 'Frontend & Creative Engineer',
   status: 'AVAILABLE FOR ROLES // [REPLACE CITY]', // TODO: REPLACE
   headline:
@@ -82,7 +82,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     summary:
       'Real-time WebGL2 ocean current & bathymetry explorer streaming vector flow fields smoothly in the browser.',
     tags: ['TypeScript', 'WebGL2', 'GLSL', 'GeoJSON'],
-    coverImage: '/assets/project-1.png',
+    coverImage: '/assets/project-1.webp',
     coverAlt: 'Glowing cyan and amber bathymetric ocean current contour chart',
     liveUrl: 'https://example.com/currentmap', // TODO: REPLACE
     repoUrl: 'https://github.com/example/currentmap', // TODO: REPLACE
@@ -93,7 +93,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     summary:
       'Collaborative node-graph notebook built with CRDT state synchronization and custom canvas rendering.',
     tags: ['TypeScript', 'CRDTs', 'Canvas 2D', 'WebSockets'],
-    coverImage: '/assets/project-2.png',
+    coverImage: '/assets/project-2.webp',
     coverAlt: 'Luminous celestial constellation of geometric nodes and connecting arcs',
     liveUrl: 'https://example.com/loomgraph', // TODO: REPLACE
     repoUrl: 'https://github.com/example/loomgraph', // TODO: REPLACE
@@ -104,7 +104,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     summary:
       'Browser modular synthesizer pairing AudioWorklet DSP with reactive shader visualizations.',
     tags: ['AudioWorklet', 'WebGL2', 'TypeScript', 'DSP'],
-    coverImage: '/assets/project-3.png',
+    coverImage: '/assets/project-3.webp',
     coverAlt: 'Bioluminescent teal and soft gold harmonic waves across dark water',
     liveUrl: 'https://example.com/wavebench', // TODO: REPLACE
     repoUrl: 'https://github.com/example/wavebench', // TODO: REPLACE
@@ -115,7 +115,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     summary:
       'High-contrast port scheduling and telemetry interface built for low-bandwidth maritime terminals.',
     tags: ['React', 'PostgreSQL', 'Node.js', 'Tailwind CSS'],
-    coverImage: '/assets/project-4.png',
+    coverImage: '/assets/project-4.webp',
     coverAlt: 'Isometric coastal lighthouse beacon casting concentric glowing radar rings',
     liveUrl: 'https://example.com/berthdesk', // TODO: REPLACE
     repoUrl: 'https://github.com/example/berthdesk', // TODO: REPLACE

@@ -6,30 +6,26 @@ layout(location = 1) in float aSeedPhase;
 layout(location = 2) in float aSeedSpeed;
 
 uniform float uTime;
-uniform float uStarIntensity;
+uniform vec2 uParticleDrift;
 
 out float vSeedPhase;
 out float vAlpha;
 
 void main() {
-  float riseMode = smoothstep(0.3, 0.8, uStarIntensity);
-  float t = uTime * aSeedSpeed * 0.065;
+  // Serene organic harmonic sway + continuous CPU-integrated climate drift
+  float sway =
+    sin(uTime * 0.58 + aSeedPhase * 12.566) * 0.024 +
+    cos(uTime * 0.34 + aSeedPhase * 6.283) * 0.011;
+  float x = fract(aSeedPos.x + uParticleDrift.x * aSeedSpeed + sway);
+  float y = fract(aSeedPos.y + uParticleDrift.y * aSeedSpeed);
 
-  // Drift diagonally across the breeze, or gently upward for night lantern embers
-  float sway = sin(uTime * 1.35 + aSeedPhase * 12.566) * 0.025;
-  float x = fract(aSeedPos.x + t * (1.15 - riseMode * 0.85) + sway);
-  float fallY = fract(aSeedPos.y - t * 0.42);
-  float riseY = fract(aSeedPos.y + t * 0.58);
-  float y = mix(fallY, riseY, riseMode);
-
-  // Soft edge fade so wrapped particles enter and exit seamlessly
   float edgeFadeX = smoothstep(0.0, 0.08, x) * smoothstep(1.0, 0.92, x);
   float edgeFadeY = smoothstep(0.06, 0.22, y) * smoothstep(1.0, 0.88, y);
-  float twinkle = 0.68 + 0.32 * sin(uTime * 2.4 + aSeedPhase * 21.0);
+  float twinkle = 0.78 + 0.22 * sin(uTime * 1.05 + aSeedPhase * 21.0);
 
   vSeedPhase = aSeedPhase;
-  vAlpha = edgeFadeX * edgeFadeY * twinkle * 0.78;
+  vAlpha = edgeFadeX * edgeFadeY * twinkle * 0.72;
 
   gl_Position = vec4(vec2(x, y) * 2.0 - 1.0, 0.0, 1.0);
-  gl_PointSize = mix(1.8, 2.6, fract(aSeedPhase * 7.13));
+  gl_PointSize = mix(1.9, 3.1, fract(aSeedPhase * 7.13));
 }

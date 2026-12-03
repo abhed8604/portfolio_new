@@ -38,20 +38,22 @@ void main() {
 
   vec3 dots = cellColor * mix(uGapFloor, uDotPeak, dotMask);
 
-  // Layer both bloom levels AFTER the dot mask for luminous glow across grid gaps
+  // Soft dreamy film halation blended AFTER the dot mask
   vec3 bloomHalf = texture(uBloomHalfTex, vUv).rgb;
   vec3 bloomQuarter = texture(uBloomQuarterTex, vUv).rgb;
-  vec3 hdr = dots + (bloomHalf * 0.55 + bloomQuarter * 0.45) * uBloomIntensity;
+  vec3 bloom = bloomHalf * 0.44 + bloomQuarter * 0.56;
+  bloom = mix(bloom, bloom * vec3(1.05, 0.99, 0.92), 0.40);
+  vec3 hdr = dots + bloom * uBloomIntensity;
 
   // Saturation-preserving filmic ACES tone mapping
   vec3 mapped = acesToneMap(hdr);
   float mappedLuma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   vec3 vivid = clamp(mix(vec3(mappedLuma), mapped, uSaturationBoost), 0.0, 1.0);
 
-  // Light readability vignette, slightly deeper along left 42% on desktop for hero typography
+  // Gentle edge framing vignette and subtle left editorial contrast aid
   vec2 centered = vUv - 0.5;
-  float radialVig = dot(centered, centered) * uVignetteStrength * 2.1;
-  float leftReadability = uIsDesktop > 0.5 ? smoothstep(0.46, 0.04, vUv.x) * 0.13 : 0.0;
+  float radialVig = dot(centered, centered) * uVignetteStrength * 2.05;
+  float leftReadability = uIsDesktop > 0.5 ? smoothstep(0.46, 0.04, vUv.x) * 0.07 : 0.0;
   vivid *= max(0.0, 1.0 - radialVig - leftReadability);
 
   fragColor = vec4(vivid, 1.0);

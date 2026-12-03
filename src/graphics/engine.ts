@@ -1,5 +1,6 @@
 import {
   CLIMATES,
+  cosineEase,
   createMutableClimateState,
   interpolateClimate,
   type MutableClimateState,
@@ -19,16 +20,7 @@ import { TUNING } from './tuning';
 
 export type ClimateIndex = 0 | 1 | 2 | 3;
 
-export interface EngineTelemetry {
-  readonly gridW: number;
-  readonly gridH: number;
-  readonly cellSize: number;
-  readonly isHDR: boolean;
-  readonly fps: number;
-  readonly seaName: string;
-  readonly pitchDeg: number;
-  readonly windKt: number;
-  readonly particles: number;
+export interface EngineState {
   readonly climateIndex: ClimateIndex;
   readonly secondaryClimateIndex: ClimateIndex;
   readonly climateBlend: number;
@@ -49,9 +41,14 @@ interface SceneBgUniforms {
   readonly uAspect: WebGLUniformLocation | null;
   readonly uPointer: WebGLUniformLocation | null;
   readonly uHorizonY: WebGLUniformLocation | null;
+  readonly uScrollProgress: WebGLUniformLocation | null;
+  readonly uTransitionMist: WebGLUniformLocation | null;
+  readonly uChapterWeights: WebGLUniformLocation | null;
+  readonly uSkyZenith: WebGLUniformLocation | null;
   readonly uSkyTop: WebGLUniformLocation | null;
   readonly uSkyMid: WebGLUniformLocation | null;
   readonly uSkyHorizon: WebGLUniformLocation | null;
+  readonly uHorizonHaze: WebGLUniformLocation | null;
   readonly uWaterFar: WebGLUniformLocation | null;
   readonly uWaterNear: WebGLUniformLocation | null;
   readonly uIslandShadowA: WebGLUniformLocation | null;
@@ -59,11 +56,13 @@ interface SceneBgUniforms {
   readonly uIslandHighlightA: WebGLUniformLocation | null;
   readonly uCliffLanternsA: WebGLUniformLocation | null;
   readonly uLanternIntensityA: WebGLUniformLocation | null;
+  readonly uChapterIndexA: WebGLUniformLocation | null;
   readonly uIslandShadowB: WebGLUniformLocation | null;
   readonly uIslandMidB: WebGLUniformLocation | null;
   readonly uIslandHighlightB: WebGLUniformLocation | null;
   readonly uCliffLanternsB: WebGLUniformLocation | null;
   readonly uLanternIntensityB: WebGLUniformLocation | null;
+  readonly uChapterIndexB: WebGLUniformLocation | null;
   readonly uSunColor: WebGLUniformLocation | null;
   readonly uSunPos: WebGLUniformLocation | null;
   readonly uBeamIntensity: WebGLUniformLocation | null;
@@ -74,6 +73,8 @@ interface SceneBgUniforms {
   readonly uIslandAspectB: WebGLUniformLocation | null;
   readonly uIslandPanA: WebGLUniformLocation | null;
   readonly uIslandPanB: WebGLUniformLocation | null;
+  readonly uIslandOpacityA: WebGLUniformLocation | null;
+  readonly uIslandOpacityB: WebGLUniformLocation | null;
   readonly uClimateBlend: WebGLUniformLocation | null;
 }
 
@@ -89,17 +90,19 @@ interface ShipUniforms {
   readonly uIsDesktop: WebGLUniformLocation | null;
   readonly uIsReflection: WebGLUniformLocation | null;
   readonly uShipTex: WebGLUniformLocation | null;
+  readonly uSkyHorizon: WebGLUniformLocation | null;
   readonly uWaterNear: WebGLUniformLocation | null;
   readonly uSailTint: WebGLUniformLocation | null;
   readonly uSunColor: WebGLUniformLocation | null;
   readonly uSunPos: WebGLUniformLocation | null;
   readonly uLanternIntensity: WebGLUniformLocation | null;
+  readonly uStarIntensity: WebGLUniformLocation | null;
 }
 
 interface ParticlesUniforms {
   readonly program: WebGLProgram;
   readonly uTime: WebGLUniformLocation | null;
-  readonly uStarIntensity: WebGLUniformLocation | null;
+  readonly uParticleDrift: WebGLUniformLocation | null;
   readonly uParticleColor: WebGLUniformLocation | null;
 }
 
@@ -147,7 +150,11 @@ interface GpuResources {
 }
 
 const STATIC_REDUCED_TIME = 4.2;
-const RAD_TO_DEG = 180 / Math.PI;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
 function compileShader(
   gl: WebGL2RenderingContext,
@@ -264,9 +271,14 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uAspect: gl.getUniformLocation(sceneBgProgram, 'uAspect'),
     uPointer: gl.getUniformLocation(sceneBgProgram, 'uPointer'),
     uHorizonY: gl.getUniformLocation(sceneBgProgram, 'uHorizonY'),
+    uScrollProgress: gl.getUniformLocation(sceneBgProgram, 'uScrollProgress'),
+    uTransitionMist: gl.getUniformLocation(sceneBgProgram, 'uTransitionMist'),
+    uChapterWeights: gl.getUniformLocation(sceneBgProgram, 'uChapterWeights'),
+    uSkyZenith: gl.getUniformLocation(sceneBgProgram, 'uSkyZenith'),
     uSkyTop: gl.getUniformLocation(sceneBgProgram, 'uSkyTop'),
     uSkyMid: gl.getUniformLocation(sceneBgProgram, 'uSkyMid'),
     uSkyHorizon: gl.getUniformLocation(sceneBgProgram, 'uSkyHorizon'),
+    uHorizonHaze: gl.getUniformLocation(sceneBgProgram, 'uHorizonHaze'),
     uWaterFar: gl.getUniformLocation(sceneBgProgram, 'uWaterFar'),
     uWaterNear: gl.getUniformLocation(sceneBgProgram, 'uWaterNear'),
     uIslandShadowA: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowA'),
@@ -274,11 +286,13 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIslandHighlightA: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightA'),
     uCliffLanternsA: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsA'),
     uLanternIntensityA: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityA'),
+    uChapterIndexA: gl.getUniformLocation(sceneBgProgram, 'uChapterIndexA'),
     uIslandShadowB: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowB'),
     uIslandMidB: gl.getUniformLocation(sceneBgProgram, 'uIslandMidB'),
     uIslandHighlightB: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightB'),
     uCliffLanternsB: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsB'),
     uLanternIntensityB: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityB'),
+    uChapterIndexB: gl.getUniformLocation(sceneBgProgram, 'uChapterIndexB'),
     uSunColor: gl.getUniformLocation(sceneBgProgram, 'uSunColor'),
     uSunPos: gl.getUniformLocation(sceneBgProgram, 'uSunPos'),
     uBeamIntensity: gl.getUniformLocation(sceneBgProgram, 'uBeamIntensity'),
@@ -289,6 +303,8 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIslandAspectB: gl.getUniformLocation(sceneBgProgram, 'uIslandAspectB'),
     uIslandPanA: gl.getUniformLocation(sceneBgProgram, 'uIslandPanA'),
     uIslandPanB: gl.getUniformLocation(sceneBgProgram, 'uIslandPanB'),
+    uIslandOpacityA: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityA'),
+    uIslandOpacityB: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityB'),
     uClimateBlend: gl.getUniformLocation(sceneBgProgram, 'uClimateBlend'),
   };
 
@@ -304,17 +320,19 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIsDesktop: gl.getUniformLocation(shipProgram, 'uIsDesktop'),
     uIsReflection: gl.getUniformLocation(shipProgram, 'uIsReflection'),
     uShipTex: gl.getUniformLocation(shipProgram, 'uShipTex'),
+    uSkyHorizon: gl.getUniformLocation(shipProgram, 'uSkyHorizon'),
     uWaterNear: gl.getUniformLocation(shipProgram, 'uWaterNear'),
     uSailTint: gl.getUniformLocation(shipProgram, 'uSailTint'),
     uSunColor: gl.getUniformLocation(shipProgram, 'uSunColor'),
     uSunPos: gl.getUniformLocation(shipProgram, 'uSunPos'),
     uLanternIntensity: gl.getUniformLocation(shipProgram, 'uLanternIntensity'),
+    uStarIntensity: gl.getUniformLocation(shipProgram, 'uStarIntensity'),
   };
 
   const particles: ParticlesUniforms = {
     program: particlesProgram,
     uTime: gl.getUniformLocation(particlesProgram, 'uTime'),
-    uStarIntensity: gl.getUniformLocation(particlesProgram, 'uStarIntensity'),
+    uParticleDrift: gl.getUniformLocation(particlesProgram, 'uParticleDrift'),
     uParticleColor: gl.getUniformLocation(particlesProgram, 'uParticleColor'),
   };
 
@@ -359,11 +377,14 @@ export class DotMatrixEngine {
   private climateA: ClimateIndex;
   private climateB: ClimateIndex;
   private climateBlend = 0;
+  private scrollProgress = 0;
   private readonly activeClimate: MutableClimateState = createMutableClimateState();
 
   private targetPointerX = 0;
   private targetPointerY = 0;
   private readonly pointerVec = new Float32Array([0, 0]);
+  private readonly particleDriftVec = new Float32Array([0.14, -0.045]);
+  private readonly chapterWeightsVec = new Float32Array(4);
   private readonly gridSizeVec = new Float32Array(2);
   private readonly blurDirVec = new Float32Array(2);
 
@@ -378,9 +399,6 @@ export class DotMatrixEngine {
   private rafId: number | null = null;
   private lastFrameTs = 0;
   private simTime = 0;
-  private fps = 60;
-  private fpsAccumTime = 0;
-  private fpsAccumFrames = 0;
 
   private constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -486,6 +504,10 @@ export class DotMatrixEngine {
     gl.deleteProgram(g.composite.program);
   }
 
+  setScrollProgress(progress: number): void {
+    this.scrollProgress = Math.min(1, Math.max(0, progress));
+  }
+
   setClimateState(
     primaryIndex: ClimateIndex,
     secondaryIndex: ClimateIndex = primaryIndex,
@@ -514,9 +536,6 @@ export class DotMatrixEngine {
     }
   }
 
-  /**
-   * Expects normalized pointer offsets in [-1, 1] relative to viewport center.
-   */
   setPointer(nx: number, ny: number): void {
     this.targetPointerX = Math.min(1, Math.max(-1, nx));
     this.targetPointerY = Math.min(1, Math.max(-1, ny));
@@ -539,26 +558,8 @@ export class DotMatrixEngine {
     }
   }
 
-  getTelemetry(): EngineTelemetry {
-    const metrics = this.gpu?.fbo.gridMetrics;
-    const dominantIndex = this.climateBlend >= 0.5 ? this.climateB : this.climateA;
-    const timeSec = this.motionEnabled ? this.simTime : STATIC_REDUCED_TIME;
-    const pitchDeg = Math.sin(timeSec * 1.15 + 0.6) * 0.036 * RAD_TO_DEG;
-    const windKt =
-      7.2 +
-      this.activeClimate.beamIntensity * 1.4 +
-      Math.sin(timeSec * 0.37) * 0.8;
-
+  getState(): EngineState {
     return {
-      gridW: metrics?.gridW ?? 0,
-      gridH: metrics?.gridH ?? 0,
-      cellSize: metrics?.cellSize ?? TUNING.desktopCellSize,
-      isHDR: this.gpu?.fbo.isHDR ?? false,
-      fps: this.motionEnabled ? Math.round(this.fps) : 0,
-      seaName: CLIMATES[dominantIndex].id,
-      pitchDeg,
-      windKt,
-      particles: TUNING.particleCount,
       climateIndex: this.climateA,
       secondaryClimateIndex: this.climateB,
       climateBlend: this.climateBlend,
@@ -608,17 +609,13 @@ export class DotMatrixEngine {
     this.lastFrameTs = now;
     this.simTime += dt;
 
-    this.fpsAccumTime += dt;
-    this.fpsAccumFrames += 1;
-    if (this.fpsAccumTime >= 0.5) {
-      this.fps = this.fpsAccumFrames / this.fpsAccumTime;
-      this.fpsAccumTime = 0;
-      this.fpsAccumFrames = 0;
-    }
-
     const pointerLerp = 1 - Math.exp(-dt * 7.5);
     this.pointerVec[0] += (this.targetPointerX - this.pointerVec[0]) * pointerLerp;
     this.pointerVec[1] += (this.targetPointerY - this.pointerVec[1]) * pointerLerp;
+
+    // Continuous CPU integration prevents particle jumps across climate shifts
+    this.particleDriftVec[0] += this.activeClimate.particleDriftX * dt;
+    this.particleDriftVec[1] += this.activeClimate.particleDriftY * dt;
 
     this.renderFrame(this.simTime);
     this.rafId = requestAnimationFrame(this.tick);
@@ -640,11 +637,24 @@ export class DotMatrixEngine {
     const islandA = g.textures.islands[this.climateA];
     const islandB = g.textures.islands[this.climateB];
 
-    // Island A pans left (0 -> -1.15); Island B pans in from right (1.15 -> 0)
-    const panA = -1.15 * this.climateBlend;
-    const panB = 1.15 * (1.0 - this.climateBlend);
+    // Cosine ease + soft mist swell during sea transitions
+    const easedBlend = cosineEase(this.climateBlend);
+    const transitionMist = Math.sin(Math.PI * this.climateBlend) * 0.36;
 
-    // Pass 1A: Sky, Sunbeams, Panning Painted Islands & Sparkling Ocean -> sceneFbo
+    this.chapterWeightsVec[0] = 0;
+    this.chapterWeightsVec[1] = 0;
+    this.chapterWeightsVec[2] = 0;
+    this.chapterWeightsVec[3] = 0;
+    this.chapterWeightsVec[this.climateA] += 1 - easedBlend;
+    this.chapterWeightsVec[this.climateB] += easedBlend;
+
+    const panA = -0.62 * easedBlend;
+    const panB = 0.62 * (1 - easedBlend);
+    const opacityA = 1 - smoothstep(0.32, 0.90, this.climateBlend);
+    const opacityB =
+      this.climateBlend > 0.001 ? smoothstep(0.10, 0.68, this.climateBlend) : 0;
+
+    // Pass 1A: 7-Layer Atmospheric Sky, Horizons, Islands, Ocean & Framing -> sceneFbo
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.scene.fbo);
     gl.viewport(0, 0, m.gridW, m.gridH);
     gl.disable(gl.BLEND);
@@ -656,10 +666,15 @@ export class DotMatrixEngine {
     gl.uniform1f(bg.uAspect, aspect);
     gl.uniform2fv(bg.uPointer, this.pointerVec);
     gl.uniform1f(bg.uHorizonY, TUNING.horizonY);
+    gl.uniform1f(bg.uScrollProgress, this.scrollProgress);
+    gl.uniform1f(bg.uTransitionMist, transitionMist);
+    gl.uniform4fv(bg.uChapterWeights, this.chapterWeightsVec);
 
+    gl.uniform3fv(bg.uSkyZenith, c.skyZenith);
     gl.uniform3fv(bg.uSkyTop, c.skyTop);
     gl.uniform3fv(bg.uSkyMid, c.skyMid);
     gl.uniform3fv(bg.uSkyHorizon, c.skyHorizon);
+    gl.uniform3fv(bg.uHorizonHaze, c.horizonHaze);
     gl.uniform3fv(bg.uWaterFar, c.waterFar);
     gl.uniform3fv(bg.uWaterNear, c.waterNear);
 
@@ -668,12 +683,14 @@ export class DotMatrixEngine {
     gl.uniform3fv(bg.uIslandHighlightA, presetA.islandHighlight);
     gl.uniform1f(bg.uCliffLanternsA, presetA.cliffLanterns);
     gl.uniform1f(bg.uLanternIntensityA, presetA.lanternIntensity);
+    gl.uniform1f(bg.uChapterIndexA, this.climateA);
 
     gl.uniform3fv(bg.uIslandShadowB, presetB.islandShadow);
     gl.uniform3fv(bg.uIslandMidB, presetB.islandMid);
     gl.uniform3fv(bg.uIslandHighlightB, presetB.islandHighlight);
     gl.uniform1f(bg.uCliffLanternsB, presetB.cliffLanterns);
     gl.uniform1f(bg.uLanternIntensityB, presetB.lanternIntensity);
+    gl.uniform1f(bg.uChapterIndexB, this.climateB);
 
     gl.uniform3fv(bg.uSunColor, c.sunColor);
     gl.uniform2fv(bg.uSunPos, c.sunPos);
@@ -685,17 +702,19 @@ export class DotMatrixEngine {
     gl.uniform1i(bg.uIslandTexA, 0);
     gl.uniform1f(bg.uIslandAspectA, islandA.aspect);
     gl.uniform1f(bg.uIslandPanA, panA);
+    gl.uniform1f(bg.uIslandOpacityA, opacityA);
 
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, islandB.texture);
     gl.uniform1i(bg.uIslandTexB, 1);
     gl.uniform1f(bg.uIslandAspectB, islandB.aspect);
     gl.uniform1f(bg.uIslandPanB, panB);
+    gl.uniform1f(bg.uIslandOpacityB, opacityB);
     gl.uniform1f(bg.uClimateBlend, this.climateBlend);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Pass 1B.1: Ship Waterline Reflection & Color-Lit Ship -> sceneFbo
+    // Pass 1B.1: Ship Waterline Reflection & Wake + Color-Lit Ship -> sceneFbo
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -715,24 +734,26 @@ export class DotMatrixEngine {
     gl.bindTexture(gl.TEXTURE_2D, shipTex.texture);
     gl.uniform1i(sh.uShipTex, 0);
 
+    gl.uniform3fv(sh.uSkyHorizon, c.skyHorizon);
     gl.uniform3fv(sh.uWaterNear, c.waterNear);
     gl.uniform3fv(sh.uSailTint, c.sailTint);
     gl.uniform3fv(sh.uSunColor, c.sunColor);
     gl.uniform2fv(sh.uSunPos, c.sunPos);
     gl.uniform1f(sh.uLanternIntensity, c.lanternIntensity);
+    gl.uniform1f(sh.uStarIntensity, c.starIntensity);
 
     gl.uniform1f(sh.uIsReflection, 1.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.uniform1f(sh.uIsReflection, 0.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    // Pass 1B.2: Vibrant Weather Particles (additive) -> sceneFbo
+    // Pass 1B.2: Slow Meditative Weather Particles -> sceneFbo
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.bindVertexArray(g.particleVao);
     const pt = g.particles;
     gl.useProgram(pt.program);
     gl.uniform1f(pt.uTime, timeSec);
-    gl.uniform1f(pt.uStarIntensity, c.starIntensity);
+    gl.uniform2fv(pt.uParticleDrift, this.particleDriftVec);
     gl.uniform3fv(pt.uParticleColor, c.particleColor);
     gl.drawArrays(gl.POINTS, 0, TUNING.particleCount);
 

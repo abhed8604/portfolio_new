@@ -20,9 +20,9 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
+function smootherstep(edge0: number, edge1: number, x: number): number {
   const t = clamp((x - edge0) / Math.max(0.0001, edge1 - edge0), 0, 1);
-  return t * t * (3 - 2 * t);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 export function createChapterController(
@@ -40,8 +40,9 @@ export function createChapterController(
   let velocity = 0;
   let activeChapter: ClimateIndex = 0;
   let scrollProgress = 0;
-  let needleAngleDeg = 0;
+  let needleAngleDeg = -36;
   let rafId: number | null = null;
+  let lastTs = 0;
   let disposed = false;
 
   // Scalar scratch variables to avoid object allocations inside rAF
@@ -58,16 +59,19 @@ export function createChapterController(
     const vh = Math.max(1, window.innerHeight);
     maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
 
-    const leadOffset = vh * 0.24;
     anchor0 = 0;
-    anchor1 = clamp((sections[1]?.offsetTop ?? vh) - leadOffset, 1, Math.max(2, maxScroll - 2));
+    anchor1 = clamp(
+      (sections[1]?.offsetTop ?? vh) - vh * 0.32,
+      1,
+      Math.max(2, maxScroll - 2),
+    );
     anchor2 = clamp(
-      (sections[2]?.offsetTop ?? vh * 2) - leadOffset,
+      (sections[2]?.offsetTop ?? vh * 2) - vh * 0.32,
       anchor1 + 1,
       Math.max(anchor1 + 1, maxScroll - 1),
     );
     anchor3 = clamp(
-      (sections[3]?.offsetTop ?? vh * 3) - vh * 0.3,
+      (sections[3]?.offsetTop ?? vh * 3) - vh * 0.38,
       anchor2 + 1,
       Math.max(anchor2 + 1, maxScroll),
     );
@@ -75,7 +79,7 @@ export function createChapterController(
 
   function evaluateSpan(y: number, start: number, end: number, index: ClimateIndex): void {
     const u = clamp((y - start) / Math.max(1, end - start), 0, 1);
-    const blend = smoothstep(0.325, 0.675, u);
+    const blend = smootherstep(0.20, 0.80, u);
     evalPrimary = index;
     evalSecondary = (index + 1) as ClimateIndex;
     evalBlend = blend;
@@ -84,7 +88,6 @@ export function createChapterController(
 
   function applyState(y: number, vel: number): void {
     scrollProgress = clamp(y / maxScroll, 0, 1);
-    needleAngleDeg = clamp(vel * 0.28, -38, 38);
 
     if (y <= anchor0) {
       evalPrimary = 0;
@@ -104,6 +107,11 @@ export function createChapterController(
       evaluateSpan(y, anchor2, anchor3, 2);
     }
 
+    const baseHeading = (evalDominant - 1.5) * 24;
+    const scrollKick = clamp(vel * 0.32, -28, 28);
+    needleAngleDeg = clamp(baseHeading + scrollKick, -68, 68);
+
+    engine.setScrollProgress(scrollProgress);
     engine.setClimateState(evalPrimary, evalSecondary, evalBlend);
 
     if (evalDominant !== activeChapter) {
@@ -121,27 +129,33 @@ export function createChapterController(
     rafId = requestAnimationFrame(step);
   }
 
-  const step = (): void => {
+  const step = (now: number): void => {
     rafId = null;
     if (disposed) {
       return;
     }
 
+    const dt = lastTs === 0 ? 1 / 60 : Math.min(0.1, Math.max(0, (now - lastTs) * 0.001));
+    lastTs = now;
+
     if (reducedMotionQuery.matches) {
       smoothY = targetY;
       velocity = 0;
+      lastTs = 0;
       applyState(smoothY, 0);
       return;
     }
 
     const diff = targetY - smoothY;
     const prevY = smoothY;
-    smoothY += diff * TUNING.scrollDamping;
+    const alpha = 1 - Math.pow(1 - TUNING.scrollDamping, dt * 60);
+    smoothY += diff * alpha;
     velocity = smoothY - prevY;
 
     if (Math.abs(diff) <= 0.25 && Math.abs(velocity) <= 0.05) {
       smoothY = targetY;
       velocity = 0;
+      lastTs = 0;
       applyState(smoothY, 0);
       return;
     }
@@ -186,6 +200,7 @@ export function createChapterController(
     measure();
     targetY = window.scrollY;
     smoothY = targetY;
+    lastTs = 0;
     applyState(smoothY, 0);
   };
 

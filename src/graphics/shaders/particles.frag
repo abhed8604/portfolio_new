@@ -15,10 +15,10 @@ void main() {
     discard;
   }
 
-  float falloff = exp(-r * r * 3.6) * smoothstep(1.0, 0.30, r);
+  float falloff = exp(-r * r * 2.8) * smoothstep(1.0, 0.25, r);
   vec3 tintShift = mix(
-    vec3(1.14, 0.94, 0.84),
-    vec3(0.88, 1.12, 1.14),
+    vec3(1.12, 0.95, 0.86),
+    vec3(0.90, 1.10, 1.12),
     fract(vSeedPhase * 13.71)
   );
 

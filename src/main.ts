@@ -47,9 +47,6 @@ async function bootstrap(): Promise<void> {
       motionEnabled = !motionEnabled;
       engine?.setMotionEnabled(motionEnabled);
       ui.setMotionState(motionEnabled);
-      if (engine) {
-        ui.updateTelemetry(engine.getTelemetry());
-      }
     },
   });
 
@@ -68,7 +65,7 @@ async function bootstrap(): Promise<void> {
   window.clearTimeout(veilSafetyTimer);
   dismissVeil();
 
-  motionEnabled = engine.getTelemetry().motionEnabled;
+  motionEnabled = engine.getState().motionEnabled;
   ui.setMotionState(motionEnabled);
 
   chapters = createChapterController({
@@ -78,40 +75,38 @@ async function bootstrap(): Promise<void> {
   });
 
   const supportsCssScrollTimeline = CSS.supports('animation-timeline', 'scroll()');
-  const syncHudAndIndicators = () => {
-    if (!engine || document.hidden) {
+  const syncCompassIndicators = () => {
+    if (!engine || document.hidden || !chapters) {
       return;
     }
-    ui.updateTelemetry(engine.getTelemetry());
-    if (chapters) {
-      const needleAngle = chapters.getNeedleAngleDeg();
-      ui.needleEl.style.transform = `rotate(${needleAngle.toFixed(1)}deg)`;
-      if (!supportsCssScrollTimeline) {
-        ui.progressBarEl.style.transform = `scaleX(${chapters.getScrollProgress().toFixed(4)})`;
-      }
+    const needleAngle = chapters.getNeedleAngleDeg();
+    ui.needleEl.style.transform = `rotate(${needleAngle.toFixed(1)}deg)`;
+    if (!supportsCssScrollTimeline) {
+      ui.progressBarEl.style.transform = `scaleX(${chapters.getScrollProgress().toFixed(4)})`;
     }
   };
 
-  syncHudAndIndicators();
+  syncCompassIndicators();
 
   const handleReducedMotionChange = (event: MediaQueryListEvent) => {
     motionEnabled = !event.matches;
     ui.setMotionState(motionEnabled);
-    syncHudAndIndicators();
+    syncCompassIndicators();
   };
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
 
-  // Throttle HUD telemetry and indicator DOM writes strictly to 4 Hz (250ms)
-  const telemetryInterval = window.setInterval(syncHudAndIndicators, 250);
+  // Throttle Log Pose compass needle DOM updates strictly to 4 Hz (250ms)
+  const compassInterval = window.setInterval(syncCompassIndicators, 250);
 
   window.addEventListener(
     'pagehide',
     () => {
       window.clearTimeout(veilSafetyTimer);
-      window.clearInterval(telemetryInterval);
+      window.clearInterval(compassInterval);
       reducedMotionQuery.removeEventListener('change', handleReducedMotionChange);
       chapters?.dispose();
       engine?.dispose();
+      ui.dispose();
     },
     { once: true },
   );
