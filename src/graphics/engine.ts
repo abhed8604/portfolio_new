@@ -1,6 +1,5 @@
 import {
   CLIMATES,
-  cosineEase,
   createMutableClimateState,
   interpolateClimate,
   type MutableClimateState,
@@ -637,22 +636,21 @@ export class DotMatrixEngine {
     const islandA = g.textures.islands[this.climateA];
     const islandB = g.textures.islands[this.climateB];
 
-    // Cosine ease + soft mist swell during sea transitions
-    const easedBlend = cosineEase(this.climateBlend);
-    const transitionMist = Math.sin(Math.PI * this.climateBlend) * 0.36;
+    // Single-eased quintic blend from chapter controller keeps all layers in phase
+    const blend = this.climateBlend;
+    const transitionMist = Math.sin(Math.PI * blend) * 0.36;
 
     this.chapterWeightsVec[0] = 0;
     this.chapterWeightsVec[1] = 0;
     this.chapterWeightsVec[2] = 0;
     this.chapterWeightsVec[3] = 0;
-    this.chapterWeightsVec[this.climateA] += 1 - easedBlend;
-    this.chapterWeightsVec[this.climateB] += easedBlend;
+    this.chapterWeightsVec[this.climateA] += 1 - blend;
+    this.chapterWeightsVec[this.climateB] += blend;
 
-    const panA = -0.62 * easedBlend;
-    const panB = 0.62 * (1 - easedBlend);
-    const opacityA = 1 - smoothstep(0.32, 0.90, this.climateBlend);
-    const opacityB =
-      this.climateBlend > 0.001 ? smoothstep(0.10, 0.68, this.climateBlend) : 0;
+    const panA = -0.62 * blend;
+    const panB = 0.62 * (1 - blend);
+    const opacityA = 1 - smoothstep(0.32, 0.90, blend);
+    const opacityB = blend > 0.001 ? smoothstep(0.10, 0.68, blend) : 0;
 
     // Pass 1A: 7-Layer Atmospheric Sky, Horizons, Islands, Ocean & Framing -> sceneFbo
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.scene.fbo);

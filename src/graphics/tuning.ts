@@ -5,7 +5,7 @@ export const TUNING = {
   maxDpr: 2,
   horizonY: 0.42,
   shipWaterlineY: 0.34,
-  shipDesktopX: 0.72,
+  shipDesktopX: 0.75,
   shipMobileX: 0.5,
   dotMinRadius: 0.36,
   dotMaxRadius: 0.48,

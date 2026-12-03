@@ -107,7 +107,8 @@ export function createChapterController(
       evaluateSpan(y, anchor2, anchor3, 2);
     }
 
-    const baseHeading = (evalDominant - 1.5) * 24;
+    const continuousChapter = evalPrimary + evalBlend;
+    const baseHeading = (continuousChapter - 1.5) * 24;
     const scrollKick = clamp(vel * 0.32, -28, 28);
     needleAngleDeg = clamp(baseHeading + scrollKick, -68, 68);
 

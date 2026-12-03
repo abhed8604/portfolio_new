@@ -44,8 +44,8 @@ void main() {
   tex.a *= inBounds;
   float localV = clamp((clampedUv.y - uBaseUvY) / max(0.001, 0.89 - uBaseUvY), 0.0, 1.0);
 
-  // Softly flickering golden stern lantern anchor
-  vec2 lanternPos = vec2(0.245, 0.445);
+  // Calibrated stern lantern anchor on raised caravel poop-deck overhang
+  vec2 lanternPos = vec2(0.214, 0.400);
   vec2 lanternDelta = vec2(
     (sampleUv.x - lanternPos.x) * uShipAspect,
     (sampleUv.y - lanternPos.y)
@@ -62,7 +62,7 @@ void main() {
   // Climate-lit hull wood tones with turquoise sea-bounce along the keel
   vec3 woodDark = mix(vec3(0.13, 0.08, 0.06), uSkyHorizon, 0.18);
   vec3 woodWarm = mix(vec3(0.38, 0.21, 0.13), uSkyHorizon, 0.18);
-  vec3 hullCol = mix(woodDark, woodWarm, smoothstep(0.06, 0.38, localV));
+  vec3 hullCol = mix(woodDark, woodWarm, smoothstep(0.06, 0.36, localV));
   hullCol += uWaterNear * smoothstep(0.18, 0.0, localV) * 0.46;
 
   // Warm backlit ivory/sunset sail cloth shading facing uSunPos
@@ -81,7 +81,10 @@ void main() {
   sailCol += uSunColor * rimLight * 0.65;
   hullCol += uSunColor * rimLight * 0.28;
 
-  float isSail = smoothstep(0.34, 0.50, localV);
+  // Sloped caravel deck profile: stern cabin (0.415) -> midship waist (0.295) -> forecastle (0.355)
+  float deckAft = mix(0.415, 0.295, smoothstep(0.26, 0.42, clampedUv.x));
+  float deckLine = mix(deckAft, 0.355, smoothstep(0.50, 0.68, clampedUv.x));
+  float isSail = smoothstep(deckLine - 0.035, deckLine + 0.045, localV);
   vec3 shipColor = mix(hullCol, sailCol, isSail);
   shipColor += lanternColor * (lanternCore * 1.12 + lanternHalo * 0.42);
 
@@ -90,17 +93,22 @@ void main() {
     vec3 reflCol = mix(shipColor, uWaterNear * 0.96, 0.38);
     float outAlpha = max(tex.a, clamp((lanternCore + lanternHalo) * 0.85, 0.0, 1.0)) * reflFade;
 
+    // Subtle dark water-contact occlusion directly under the hull keel
+    float contactBand = smoothstep(0.018, 0.0, distBelow) * smoothstep(0.20, 0.34, clampedUv.x) * smoothstep(0.74, 0.58, clampedUv.x);
+    reflCol = mix(reflCol, vec3(0.03, 0.06, 0.10), contactBand * 0.42);
+    outAlpha = max(outAlpha, contactBand * 0.38);
+
     // Gentle trailing wake shimmer (daylight turquoise -> Calm Belt bioluminescent aqua-cyan)
     float wakeBand = smoothstep(0.014, 0.0, distBelow);
     float wakeLength = smoothstep(0.04, 0.24, clampedUv.x) * smoothstep(0.80, 0.50, clampedUv.x);
     float wakeRipple = 0.62 + 0.38 * sin(clampedUv.x * 44.0 - uTime * 1.65);
     float bioGlow = mix(1.0, 1.55, smoothstep(0.25, 0.90, uStarIntensity));
-    float wakeAlpha = wakeBand * wakeLength * wakeRipple * 0.44 * mix(1.0, 1.30, uStarIntensity);
+    float wakeAlpha = wakeBand * wakeLength * wakeRipple * 0.40 * mix(1.0, 1.30, uStarIntensity);
     vec3 dayWake = mix(uWaterNear * 1.25, uSkyHorizon, 0.52);
     vec3 nightBioWake = vec3(0.34, 1.38, 1.46);
     vec3 wakeCol = mix(dayWake, nightBioWake, smoothstep(0.25, 0.90, uStarIntensity)) * bioGlow;
 
-    reflCol = mix(reflCol, wakeCol, clamp(wakeAlpha * 1.45, 0.0, 0.82));
+    reflCol = mix(reflCol, wakeCol, clamp(wakeAlpha * 1.35, 0.0, 0.78));
     outAlpha = max(outAlpha, wakeAlpha);
 
     if (outAlpha < 0.01) {

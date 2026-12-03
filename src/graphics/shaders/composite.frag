@@ -20,6 +20,12 @@ uniform float uIsDesktop;
 
 out vec4 fragColor;
 
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
 vec3 acesToneMap(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
@@ -55,6 +61,10 @@ void main() {
   float radialVig = dot(centered, centered) * uVignetteStrength * 2.05;
   float leftReadability = uIsDesktop > 0.5 ? smoothstep(0.46, 0.04, vUv.x) * 0.07 : 0.0;
   vivid *= max(0.0, 1.0 - radialVig - leftReadability);
+
+  // Triangular hash dither (~ +/- 0.5 / 255) removes subtle 8-bit sky gradient banding
+  float tpdf = hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy + vec2(37.1, 17.3)) - 1.0;
+  vivid = clamp(vivid + tpdf * (0.5 / 255.0), 0.0, 1.0);
 
   fragColor = vec4(vivid, 1.0);
 }

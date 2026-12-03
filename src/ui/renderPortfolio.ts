@@ -1,4 +1,4 @@
-import { EXPERIENCE, PROFILE, PROJECTS, type SocialLink } from '../data/portfolio';
+import { EXPERIENCE, PROFILE, PROJECTS, SKILLS_GROUPS, type SocialLink } from '../data/portfolio';
 import { CLIMATES } from '../graphics/climates';
 import type { ClimateIndex } from '../graphics/engine';
 
@@ -166,7 +166,8 @@ function createChapterHeading(caption: string, heading: string): HTMLElement {
   cap.textContent = caption;
 
   const h2 = document.createElement('h2');
-  h2.className = 'ink-primary mt-2 text-3xl font-semibold tracking-tight md:text-4xl';
+  h2.className =
+    'font-display ink-primary mt-1.5 text-4xl leading-[1.08] font-semibold tracking-tight md:text-[2.75rem] [text-wrap:balance]';
   h2.textContent = heading;
 
   wrap.append(cap, h2);
@@ -202,29 +203,28 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     'accent-progress pointer-events-none fixed top-0 right-0 left-0 z-30 h-[2px] origin-left scale-x-0 lg:hidden';
   root.append(progressBarEl);
 
-  // Minimal Top Bar
+  // Airy, transparent floating Top Navigation Header (soft vertical ink fade only)
   const header = document.createElement('header');
-  header.className =
-    'surface-bar fixed top-0 right-0 left-0 z-20 border-b px-4 py-2.5 sm:px-6 lg:px-8';
+  header.className = 'atlas-header fixed top-0 right-0 left-0 z-20 px-4 pt-3.5 pb-6 sm:px-6 lg:px-8';
 
   const headerInner = document.createElement('div');
-  headerInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-3';
+  headerInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-4';
 
   const brandLink = document.createElement('a');
   brandLink.href = '#hero';
   brandLink.className =
-    'ink-primary flex min-h-8 shrink-0 items-center gap-2 font-sans text-sm font-medium tracking-wide whitespace-nowrap transition-opacity hover:opacity-90 sm:text-base';
+    'ink-primary group inline-flex min-h-8 shrink-0 items-center gap-2 border-b border-transparent pb-0.5 font-sans text-sm font-medium tracking-wide whitespace-nowrap transition-colors hover:border-[#E8C88A] sm:text-base';
   brandLink.append(nauticalStarIcon('accent-warm-text h-4 w-4 shrink-0'));
   const brandSpan = document.createElement('span');
   brandSpan.textContent = PROFILE.brandTag;
   brandLink.append(brandSpan);
 
   const navWrap = document.createElement('div');
-  navWrap.className = 'flex shrink-0 items-center gap-2 sm:gap-3.5';
+  navWrap.className = 'flex shrink-0 items-center gap-3 sm:gap-5';
 
   const topNav = document.createElement('nav');
   topNav.setAttribute('aria-label', 'Primary');
-  topNav.className = 'hidden items-center gap-4 text-sm sm:flex';
+  topNav.className = 'hidden items-center gap-5 text-sm sm:flex';
 
   const navItems: readonly { label: string; href: string }[] = [
     { label: 'Projects', href: '#projects' },
@@ -235,7 +235,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     const a = document.createElement('a');
     a.href = item.href;
     a.className =
-      'ink-secondary min-h-8 inline-flex items-center px-1 font-medium transition-colors hover:text-[#F4F0E6]';
+      'ink-secondary min-h-8 inline-flex items-center border-b border-transparent pb-0.5 font-medium transition-colors hover:border-[#E8C88A] hover:text-[#F5F0E4]';
     a.textContent = item.label;
     topNav.append(a);
   }
@@ -245,125 +245,29 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   resumeLink.target = '_blank';
   resumeLink.rel = 'noopener noreferrer';
   resumeLink.className =
-    'brass-hairline ink-primary active:scale-[0.98] inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-[rgba(232,200,138,0.06)] px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors hover:bg-[rgba(232,200,138,0.12)]';
+    'ink-primary active:scale-[0.98] inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-[rgba(232,200,138,0.38)] bg-[rgba(11,16,24,0.55)] px-3.5 py-1 text-xs font-medium whitespace-nowrap transition-colors hover:border-[rgba(232,200,138,0.68)] hover:bg-[rgba(232,200,138,0.12)]';
   resumeLink.textContent = 'Resume';
 
-  const motionBtn = document.createElement('button');
-  motionBtn.type = 'button';
-  motionBtn.setAttribute('aria-label', 'Ambient sea motion');
-  motionBtn.setAttribute('aria-pressed', String(initialMotion));
-  motionBtn.className =
-    'surface-pill ink-secondary active:scale-[0.98] inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] tracking-wide whitespace-nowrap hover:text-[#F4F0E6]';
-
-  const breezeIconEl = breezeIcon('accent-text h-3.5 w-3.5 shrink-0');
-  const stillIconEl = stillIcon('h-3.5 w-3.5 shrink-0 text-[#B8B4A8]');
-  const motionText = document.createElement('span');
-
-  const syncMotionButton = (enabled: boolean): void => {
-    motionBtn.setAttribute('aria-pressed', String(enabled));
-    motionText.textContent = enabled ? 'Breeze' : 'Still';
-    motionBtn.replaceChildren(enabled ? breezeIconEl : stillIconEl, motionText);
-  };
-  syncMotionButton(initialMotion);
-  motionBtn.addEventListener('click', onToggleMotion);
-
-  navWrap.append(topNav, resumeLink, motionBtn);
+  navWrap.append(topNav, resumeLink);
   headerInner.append(brandLink, navWrap);
   header.append(headerInner);
   root.append(header);
-
-  // Signature Right-Edge Desktop Log Pose Compass Rail
-  const rail = document.createElement('nav');
-  rail.setAttribute('aria-label', 'Sea chapters');
-  rail.className =
-    'fixed top-1/2 right-6 z-20 hidden -translate-y-1/2 flex-col items-center gap-3 lg:flex';
-
-  const dialWrap = document.createElement('div');
-  dialWrap.className =
-    'surface-bar relative flex h-12 w-12 items-center justify-center rounded-full border shadow-lg';
-
-  const bezelSvg = createSvg(
-    '0 0 48 48',
-    'pointer-events-none absolute inset-0 h-full w-full text-[rgba(232,200,138,0.42)]',
-    [
-      { tag: 'circle', attrs: { cx: '24', cy: '24', r: '20', 'stroke-width': '1' } },
-      { tag: 'circle', attrs: { cx: '24', cy: '24', r: '15', 'stroke-width': '0.75', 'stroke-opacity': '0.45' } },
-      { tag: 'line', attrs: { x1: '24', y1: '4', x2: '24', y2: '7' } },
-      { tag: 'line', attrs: { x1: '24', y1: '41', x2: '24', y2: '44' } },
-      { tag: 'line', attrs: { x1: '4', y1: '24', x2: '7', y2: '24' } },
-      { tag: 'line', attrs: { x1: '41', y1: '24', x2: '44', y2: '24' } },
-    ],
-  );
-
-  const needleEl = createSvg('0 0 24 24', 'accent-warm-text log-pose-needle relative h-6 w-6', [
-    {
-      tag: 'polygon',
-      attrs: {
-        points: '12 3 14.2 12 12 21 9.8 12 12 3',
-        fill: 'currentColor',
-        'fill-opacity': '0.28',
-      },
-    },
-    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '1.6', fill: 'currentColor' } },
-  ]);
-
-  dialWrap.append(bezelSvg, needleEl);
-  rail.append(dialWrap);
-
-  const railButtons: HTMLButtonElement[] = [];
-  const railDiamonds: HTMLSpanElement[] = [];
-  const railLabels: HTMLSpanElement[] = [];
-
-  const railTrackWrap = document.createElement('div');
-  railTrackWrap.className = 'relative flex flex-col items-center gap-3.5 py-2';
-
-  const latitudeLine = document.createElement('span');
-  latitudeLine.setAttribute('aria-hidden', 'true');
-  latitudeLine.className =
-    'pointer-events-none absolute top-4 bottom-4 left-1/2 w-px -translate-x-1/2 bg-[rgba(232,200,138,0.22)]';
-  railTrackWrap.append(latitudeLine);
-
-  CLIMATES.forEach((climate, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className =
-      'group relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2';
-    btn.addEventListener('click', () => onChapterSelect(idx as ClimateIndex));
-
-    const label = document.createElement('span');
-    label.className =
-      'surface-pill pointer-events-none absolute right-9 rounded-full border px-2.5 py-0.5 font-mono text-[11px] tracking-wide whitespace-nowrap opacity-0 translate-x-1 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100';
-    label.textContent = climate.shortLabel;
-
-    const diamond = document.createElement('span');
-    diamond.setAttribute('aria-hidden', 'true');
-    diamond.className = 'h-2.5 w-2.5 rotate-45 border transition-all duration-300';
-
-    btn.append(label, diamond);
-    railTrackWrap.append(btn);
-    railButtons.push(btn);
-    railDiamonds.push(diamond);
-    railLabels.push(label);
-  });
-
-  rail.append(railTrackWrap);
-  root.append(rail);
 
   // Main Scrollable Editorial Track
   const main = document.createElement('main');
   main.id = 'main-content';
   main.className =
-    'portfolio-track relative z-10 mx-auto w-full max-w-[640px] px-5 pb-28 lg:mx-0 lg:ml-[6vw] lg:max-w-[600px] lg:px-0';
+    'portfolio-track relative z-10 mx-auto w-full max-w-[640px] px-5 pb-28 lg:mx-0 lg:ml-[6vw] lg:max-w-[590px] lg:px-0';
 
   // --- SECTION 0: HERO ---
   const heroSection = document.createElement('section');
   heroSection.id = 'hero';
   heroSection.dataset.chapter = '0';
-  heroSection.className = 'flex min-h-[100dvh] flex-col justify-center pt-16 pb-14 sm:pt-20 sm:pb-16';
+  heroSection.className = 'flex min-h-[100dvh] flex-col justify-center pt-16 pb-16 sm:pt-20 sm:pb-20';
 
   const statusPill = document.createElement('div');
   statusPill.className =
-    'surface-card ink-primary mb-6 inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-wider';
+    'surface-pill ink-primary mb-6 inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-wider';
   const statusDot = document.createElement('span');
   statusDot.setAttribute('aria-hidden', 'true');
   statusDot.className = 'accent-dot h-2 w-2 rounded-full';
@@ -377,11 +281,12 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
 
   const h1 = document.createElement('h1');
   h1.className =
-    'hero-copy-shadow ink-primary mt-3 text-4xl leading-[1.08] font-semibold tracking-tight md:text-5xl';
+    'font-display hero-copy-shadow ink-primary mt-2.5 text-[2.65rem] leading-[1.04] font-semibold tracking-tight md:text-[3.5rem] [text-wrap:balance]';
   h1.textContent = PROFILE.headline;
 
   const bioP = document.createElement('p');
-  bioP.className = 'hero-copy-shadow ink-primary mt-5 max-w-[44ch] text-base leading-relaxed opacity-92 md:text-lg';
+  bioP.className =
+    'hero-copy-shadow ink-primary mt-5 max-w-[43ch] text-base leading-relaxed opacity-92 md:text-[1.0625rem] [text-wrap:pretty]';
   bioP.textContent = PROFILE.bio;
 
   const ctaRow = document.createElement('div');
@@ -408,7 +313,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   for (const tech of PROFILE.stack) {
     const li = document.createElement('li');
     li.className =
-      'surface-bar ink-secondary rounded-lg border px-2.5 py-1 font-mono text-xs';
+      'surface-pill ink-secondary rounded-lg px-2.5 py-1 font-mono text-xs';
     li.textContent = tech;
     stackList.append(li);
   }
@@ -421,7 +326,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   projectsSection.dataset.chapter = '1';
   projectsSection.className = 'py-20 lg:py-28';
   projectsSection.append(
-    createChapterHeading('II · WANO HARBOR — FEATURED CHARTS', 'Selected Projects'),
+    createChapterHeading('II · Wano Harbor — Featured Charts', 'Selected Projects'),
   );
 
   const projectsGrid = document.createElement('div');
@@ -433,7 +338,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     addCartographerTicks(card);
 
     const coverWrap = document.createElement('div');
-    coverWrap.className = 'brass-hairline mb-5 overflow-hidden rounded-xl border bg-[#070B12]';
+    coverWrap.className = 'mb-5 overflow-hidden rounded-xl border border-[rgba(232,200,138,0.24)] bg-[#070B12]';
     const img = document.createElement('img');
     img.src = project.coverImage;
     img.alt = project.coverAlt;
@@ -445,18 +350,26 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     coverWrap.append(img);
 
     const titleRow = document.createElement('div');
-    titleRow.className = 'flex flex-wrap items-baseline justify-between gap-2';
+    titleRow.className = 'dotted-brass-divider flex items-start justify-between gap-3 pb-3';
+
+    const titleMeta = document.createElement('div');
+    titleMeta.className = 'min-w-0';
     const h3 = document.createElement('h3');
-    h3.className = 'ink-primary text-xl font-semibold tracking-tight';
+    h3.className = 'font-display ink-primary text-2xl leading-snug font-semibold tracking-tight';
     h3.textContent = project.title;
+    const dateLine = document.createElement('p');
+    dateLine.className = 'ink-secondary mt-1 font-mono text-[11px] opacity-80';
+    dateLine.textContent = project.date;
+    titleMeta.append(h3, dateLine);
+
     const badge = document.createElement('span');
     badge.className =
-      'accent-text accent-border rounded-full border bg-white/5 px-2.5 py-0.5 font-mono text-[11px]';
+      'accent-text accent-border mt-0.5 shrink-0 rounded-full border bg-white/5 px-2.5 py-0.5 font-mono text-[11px] whitespace-nowrap';
     badge.textContent = project.metricBadge;
-    titleRow.append(h3, badge);
+    titleRow.append(titleMeta, badge);
 
     const summary = document.createElement('p');
-    summary.className = 'ink-secondary mt-2.5 text-sm leading-relaxed';
+    summary.className = 'ink-secondary mt-3 text-sm leading-relaxed [text-wrap:pretty]';
     summary.textContent = project.summary;
 
     const tags = document.createElement('ul');
@@ -464,24 +377,27 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     for (const tag of project.tags) {
       const li = document.createElement('li');
       li.className =
-        'ink-secondary rounded-md border border-[rgba(232,200,138,0.14)] bg-white/5 px-2 py-0.5 font-mono text-[11px]';
+        'ink-secondary rounded-md border border-[rgba(232,200,138,0.16)] bg-white/5 px-2 py-0.5 font-mono text-[11px]';
       li.textContent = tag;
       tags.append(li);
     }
 
     const linkRow = document.createElement('div');
-    linkRow.className = 'mt-5 flex flex-wrap items-center gap-4 border-t border-[rgba(232,200,138,0.16)] pt-4';
+    linkRow.className = 'mt-5 flex flex-wrap items-center gap-4 border-t border-dotted border-[rgba(232,200,138,0.24)] pt-4';
 
-    const liveLink = document.createElement('a');
-    liveLink.href = project.liveUrl;
-    liveLink.target = '_blank';
-    liveLink.rel = 'noopener noreferrer';
-    liveLink.className =
-      'accent-text active:scale-[0.98] inline-flex min-h-8 items-center gap-1.5 text-sm font-medium transition-transform hover:underline';
-    liveLink.append(
-      document.createTextNode('Live Demo'),
-      externalLinkIcon('h-3.5 w-3.5'),
-    );
+    if (project.liveUrl) {
+      const liveLink = document.createElement('a');
+      liveLink.href = project.liveUrl;
+      liveLink.target = '_blank';
+      liveLink.rel = 'noopener noreferrer';
+      liveLink.className =
+        'accent-text active:scale-[0.98] inline-flex min-h-8 items-center gap-1.5 text-sm font-medium transition-transform hover:underline';
+      liveLink.append(
+        document.createTextNode('Live Demo'),
+        externalLinkIcon('h-3.5 w-3.5'),
+      );
+      linkRow.append(liveLink);
+    }
 
     const repoLink = document.createElement('a');
     repoLink.href = project.repoUrl;
@@ -491,7 +407,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
       'ink-primary active:scale-[0.98] inline-flex min-h-8 items-center gap-1.5 text-sm font-medium transition-transform hover:underline';
     repoLink.append(codeIcon('h-3.5 w-3.5'), document.createTextNode('GitHub'));
 
-    linkRow.append(liveLink, repoLink);
+    linkRow.append(repoLink);
     card.append(coverWrap, titleRow, summary, tags, linkRow);
     projectsGrid.append(card);
   }
@@ -503,7 +419,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   expSection.dataset.chapter = '2';
   expSection.className = 'py-20 lg:py-28';
   expSection.append(
-    createChapterHeading('III · WATER 7 — SHIPYARD LOG', 'Experience'),
+    createChapterHeading('III · Water 7 — Shipyard Log', 'Experience'),
   );
 
   const timeline = document.createElement('ol');
@@ -516,7 +432,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     const node = document.createElement('span');
     node.setAttribute('aria-hidden', 'true');
     node.className =
-      'accent-dot absolute top-6 -left-[29px] h-2.5 w-2.5 rounded-full ring-4 ring-[#0B1018]';
+      'accent-dot absolute top-6 -left-[29px] h-2.5 w-2.5 rounded-full ring-4 ring-[#0A0F18]';
 
     const card = document.createElement('article');
     card.className = 'surface-card rounded-2xl p-5 sm:p-6';
@@ -556,13 +472,50 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   }
   expSection.append(timeline);
 
+  // Compact Technical Toolkit inside #experience
+  const toolkitCard = document.createElement('article');
+  toolkitCard.className = 'surface-card mt-8 rounded-2xl p-5 sm:p-6';
+
+  const toolkitHeading = document.createElement('h3');
+  toolkitHeading.className =
+    'font-display ink-primary dotted-brass-divider pb-3 text-2xl font-semibold tracking-tight';
+  toolkitHeading.textContent = 'Technical Toolkit';
+
+  const toolkitList = document.createElement('div');
+  toolkitList.className = 'mt-4 space-y-3.5';
+
+  for (const group of SKILLS_GROUPS) {
+    const row = document.createElement('div');
+
+    const groupLabel = document.createElement('p');
+    groupLabel.className =
+      'accent-warm-text mb-1.5 font-mono text-[11px] tracking-wider uppercase';
+    groupLabel.textContent = group.label;
+
+    const itemList = document.createElement('ul');
+    itemList.className = 'flex flex-wrap gap-1.5';
+    for (const item of group.items) {
+      const chip = document.createElement('li');
+      chip.className =
+        'ink-secondary rounded-md border border-[rgba(232,200,138,0.16)] bg-white/5 px-2 py-0.5 font-mono text-[11px]';
+      chip.textContent = item;
+      itemList.append(chip);
+    }
+
+    row.append(groupLabel, itemList);
+    toolkitList.append(row);
+  }
+
+  toolkitCard.append(toolkitHeading, toolkitList);
+  expSection.append(toolkitCard);
+
   // --- SECTION 3: CONTACT ---
   const contactSection = document.createElement('section');
   contactSection.id = 'contact';
   contactSection.dataset.chapter = '3';
   contactSection.className = 'flex min-h-[88dvh] flex-col justify-center py-20 lg:py-28';
   contactSection.append(
-    createChapterHeading('IV · CALM BELT — OPEN CHANNEL', 'Get in Touch'),
+    createChapterHeading('IV · Calm Belt — Open Channel', 'Get in Touch'),
   );
 
   const contactCard = document.createElement('div');
@@ -570,7 +523,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
 
   const directRow = document.createElement('div');
   directRow.className =
-    'flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(232,200,138,0.16)] pb-5';
+    'dotted-brass-divider flex flex-wrap items-center justify-between gap-3 pb-5';
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
@@ -608,7 +561,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.className =
-      'ink-secondary active:scale-[0.98] inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[rgba(232,200,138,0.16)] bg-white/5 px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-[rgba(232,200,138,0.38)] hover:text-[#F4F0E6]';
+      'ink-secondary active:scale-[0.98] inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[rgba(232,200,138,0.20)] bg-white/5 px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-[rgba(232,200,138,0.45)] hover:text-[#F5F0E4]';
     a.append(socialIcon(s.id, 'h-3.5 w-3.5'), document.createTextNode(s.label));
     socialRow.append(a);
   }
@@ -688,7 +641,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     label: 'Email',
     type: 'email',
     autocomplete: 'email',
-    errorText: 'Enter an email address in the format you@example.com.',
+    errorText: 'Enter a valid email address (for example, name@domain.com).',
   });
 
   const msgField = makeField({
@@ -820,39 +773,128 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   main.append(heroSection, projectsSection, expSection, contactSection);
   root.append(main);
 
-  // Quiet Bottom Cartographer's Strip
-  const cartographerStrip = document.createElement('aside');
-  cartographerStrip.setAttribute('aria-label', 'Sea chart status');
-  cartographerStrip.className =
-    'pointer-events-none fixed right-0 bottom-0 left-0 z-20 px-4 py-3 sm:px-6 lg:px-8';
+  // Unified Floating Bottom Cartographer's Instrument Dock (right vista stays completely clear)
+  const dock = document.createElement('aside');
+  dock.setAttribute('aria-label', 'Nautical instrument dock');
+  dock.className = 'pointer-events-none fixed right-3 bottom-3 left-3 z-20 sm:right-5 sm:bottom-5 sm:left-5';
 
-  const stripInner = document.createElement('div');
-  stripInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-3';
+  const dockInner = document.createElement('div');
+  dockInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-2';
 
-  const seaBadge = document.createElement('div');
-  seaBadge.className =
-    'surface-pill inline-flex min-w-0 items-center gap-2 rounded-full border px-3 py-1.5';
+  // Bottom-Left Cluster: Miniature Log Pose + Active Sea Name + 4 Inline Waypoint Diamonds
+  const leftCluster = document.createElement('div');
+  leftCluster.className =
+    'atlas-pill pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 sm:gap-2.5 sm:px-3.5 sm:py-1.5';
 
-  const latitudeTick = document.createElement('span');
-  latitudeTick.setAttribute('aria-hidden', 'true');
-  latitudeTick.className = 'h-3 w-px shrink-0 bg-[rgba(232,200,138,0.65)]';
+  const dialWrap = document.createElement('span');
+  dialWrap.setAttribute('aria-hidden', 'true');
+  dialWrap.className =
+    'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[rgba(232,200,138,0.36)] bg-[rgba(7,11,18,0.75)]';
 
-  const seaTitleEl = document.createElement('p');
+  const bezelRing = createSvg(
+    '0 0 24 24',
+    'pointer-events-none absolute inset-0 h-full w-full text-[rgba(232,200,138,0.45)]',
+    [
+      { tag: 'circle', attrs: { cx: '12', cy: '12', r: '10', 'stroke-width': '0.9' } },
+      { tag: 'line', attrs: { x1: '12', y1: '2', x2: '12', y2: '4' } },
+      { tag: 'line', attrs: { x1: '12', y1: '20', x2: '12', y2: '22' } },
+      { tag: 'line', attrs: { x1: '2', y1: '12', x2: '4', y2: '12' } },
+      { tag: 'line', attrs: { x1: '20', y1: '12', x2: '22', y2: '12' } },
+    ],
+  );
+
+  const needleEl = createSvg('0 0 24 24', 'accent-warm-text log-pose-needle relative h-4 w-4', [
+    {
+      tag: 'polygon',
+      attrs: {
+        points: '12 3.5 14 12 12 20.5 10 12 12 3.5',
+        fill: 'currentColor',
+        'fill-opacity': '0.32',
+      },
+    },
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '1.5', fill: 'currentColor' } },
+  ]);
+  dialWrap.append(bezelRing, needleEl);
+
+  const seaTitleEl = document.createElement('span');
   seaTitleEl.className =
-    'sea-subtitle ink-secondary truncate font-mono text-[10px] tracking-[0.16em] uppercase sm:text-[11px]';
-  seaTitleEl.textContent = CLIMATES[0].seaSubtitle;
+    'sea-subtitle font-display ink-primary hidden text-[16px] leading-none font-medium italic tracking-wide whitespace-nowrap sm:inline-block';
+  seaTitleEl.textContent = CLIMATES[0].atlasTitle;
 
-  seaBadge.append(latitudeTick, seaTitleEl);
+  const leftDivider = document.createElement('span');
+  leftDivider.setAttribute('aria-hidden', 'true');
+  leftDivider.className = 'hidden h-3.5 w-px bg-[rgba(232,200,138,0.28)] sm:block';
+
+  const waypointNav = document.createElement('nav');
+  waypointNav.setAttribute('aria-label', 'Sea chapters');
+  waypointNav.className = 'flex items-center gap-0.5';
+
+  const waypointButtons: HTMLButtonElement[] = [];
+  const waypointDiamonds: HTMLSpanElement[] = [];
+
+  CLIMATES.forEach((climate, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', `Go to ${climate.atlasTitle}`);
+    btn.className =
+      'group relative flex h-6 w-5 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 sm:w-6';
+    btn.addEventListener('click', () => onChapterSelect(idx as ClimateIndex));
+
+    const tooltip = document.createElement('span');
+    tooltip.setAttribute('aria-hidden', 'true');
+    tooltip.className =
+      'pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-full border border-[rgba(232,200,138,0.28)] bg-[rgba(10,15,24,0.92)] px-2.5 py-0.5 font-mono text-[10px] tracking-wide whitespace-nowrap text-[#F5F0E4] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100';
+    tooltip.textContent = climate.shortLabel;
+
+    const diamond = document.createElement('span');
+    diamond.setAttribute('aria-hidden', 'true');
+    diamond.className = 'h-2 w-2 rotate-45 border transition-all duration-300';
+
+    btn.append(tooltip, diamond);
+    waypointNav.append(btn);
+    waypointButtons.push(btn);
+    waypointDiamonds.push(diamond);
+  });
+
+  leftCluster.append(dialWrap, seaTitleEl, leftDivider, waypointNav);
+
+  // Bottom-Right Cluster: Unified Scene Controls Pill (`Breeze / Still` | `Horizon / Journal`)
+  const rightCluster = document.createElement('div');
+  rightCluster.className =
+    'atlas-pill pointer-events-auto flex shrink-0 items-center gap-1 rounded-full p-1';
+
+  const motionBtn = document.createElement('button');
+  motionBtn.type = 'button';
+  motionBtn.setAttribute('aria-label', 'Ambient sea motion');
+  motionBtn.setAttribute('aria-pressed', String(initialMotion));
+  motionBtn.className =
+    'ink-secondary active:scale-[0.98] inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full px-2 py-1 font-mono text-[11px] tracking-wide whitespace-nowrap transition-colors hover:bg-white/5 hover:text-[#F5F0E4] sm:gap-1.5 sm:px-2.5';
+
+  const breezeIconEl = breezeIcon('accent-text h-3.5 w-3.5 shrink-0');
+  const stillIconEl = stillIcon('h-3.5 w-3.5 shrink-0 text-[#C4BEB0]');
+  const motionText = document.createElement('span');
+
+  const syncMotionButton = (enabled: boolean): void => {
+    motionBtn.setAttribute('aria-pressed', String(enabled));
+    motionText.textContent = enabled ? 'Breeze' : 'Still';
+    motionBtn.replaceChildren(enabled ? breezeIconEl : stillIconEl, motionText);
+  };
+  syncMotionButton(initialMotion);
+  motionBtn.addEventListener('click', onToggleMotion);
+
+  const rightDivider = document.createElement('span');
+  rightDivider.setAttribute('aria-hidden', 'true');
+  rightDivider.className = 'h-3.5 w-px bg-[rgba(232,200,138,0.24)]';
 
   const horizonBtn = document.createElement('button');
   horizonBtn.type = 'button';
-  horizonBtn.setAttribute('aria-label', 'Horizon view');
+  horizonBtn.setAttribute('aria-label', 'Toggle horizon view');
   horizonBtn.setAttribute('aria-pressed', 'false');
   horizonBtn.className =
-    'surface-pill ink-primary pointer-events-auto active:scale-[0.98] inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] tracking-wide hover:brightness-115';
+    'ink-primary active:scale-[0.98] inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full px-2 py-1 font-mono text-[11px] tracking-wide whitespace-nowrap transition-colors hover:bg-white/5 sm:gap-1.5 sm:px-2.5';
 
   const horizonLabel = document.createElement('span');
-  horizonLabel.textContent = 'Horizon View';
+  horizonLabel.textContent = 'Horizon';
   horizonBtn.append(horizonEyeIcon('accent-warm-text h-3.5 w-3.5 shrink-0'), horizonLabel);
 
   let horizonViewActive = false;
@@ -861,7 +903,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     document.documentElement.classList.toggle('horizon-view', active);
     main.inert = active;
     horizonBtn.setAttribute('aria-pressed', String(active));
-    horizonLabel.textContent = active ? 'Show Portfolio' : 'Horizon View';
+    horizonLabel.textContent = active ? 'Journal' : 'Horizon';
   };
 
   horizonBtn.addEventListener('click', () => {
@@ -876,32 +918,31 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
   };
   window.addEventListener('keydown', handleKeyDown);
 
-  stripInner.append(seaBadge, horizonBtn);
-  cartographerStrip.append(stripInner);
-  root.append(cartographerStrip);
+  rightCluster.append(motionBtn, rightDivider, horizonBtn);
+  dockInner.append(leftCluster, rightCluster);
+  dock.append(dockInner);
+  root.append(dock);
 
   let subtitleFadeTimer: number | null = null;
   let currentDisplayedChapter: ClimateIndex = 0;
 
   const setActiveChapter = (chapter: ClimateIndex): void => {
-    railButtons.forEach((btn, idx) => {
+    waypointButtons.forEach((btn, idx) => {
       const isCurrent = idx === chapter;
       if (isCurrent) {
         btn.setAttribute('aria-current', 'location');
-        railDiamonds[idx].className =
-          'accent-dot h-2.5 w-2.5 rotate-45 scale-115 border border-[#F4F0E6]/70 shadow-[0_0_10px_var(--accent)] transition-all duration-300';
-        railLabels[idx].classList.add('accent-text', 'accent-border');
+        waypointDiamonds[idx].className =
+          'accent-dot h-2 w-2 rotate-45 scale-120 border border-[#F5F0E4]/80 shadow-[0_0_8px_var(--accent)] transition-all duration-300';
       } else {
         btn.removeAttribute('aria-current');
-        railDiamonds[idx].className =
-          'h-2.5 w-2.5 rotate-45 border border-[rgba(232,200,138,0.45)] bg-[#0B1018] transition-all duration-300 group-hover:border-[#F4F0E6]';
-        railLabels[idx].classList.remove('accent-text', 'accent-border');
+        waypointDiamonds[idx].className =
+          'h-2 w-2 rotate-45 border border-[rgba(232,200,138,0.45)] bg-transparent transition-all duration-300 group-hover:border-[#F5F0E4]';
       }
     });
 
     if (chapter !== currentDisplayedChapter) {
       currentDisplayedChapter = chapter;
-      const nextText = CLIMATES[chapter].seaSubtitle;
+      const nextText = CLIMATES[chapter].atlasTitle;
       if (reducedMotionQuery.matches) {
         seaTitleEl.textContent = nextText;
         seaTitleEl.style.opacity = '1';

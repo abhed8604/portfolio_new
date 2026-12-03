@@ -6,12 +6,13 @@ export interface SocialLink {
 
 export interface ProjectEntry {
   readonly title: string;
+  readonly date: string;
   readonly metricBadge: string;
   readonly summary: string;
   readonly tags: readonly string[];
   readonly coverImage: string;
   readonly coverAlt: string;
-  readonly liveUrl: string;
+  readonly liveUrl?: string;
   readonly repoUrl: string;
 }
 
@@ -20,7 +21,12 @@ export interface ExperienceEntry {
   readonly role: string;
   readonly dates: string;
   readonly location: string;
-  readonly bullets: readonly [string, string];
+  readonly bullets: readonly string[];
+}
+
+export interface SkillGroup {
+  readonly label: string;
+  readonly items: readonly string[];
 }
 
 export interface ProfileData {
@@ -38,119 +44,118 @@ export interface ProfileData {
 }
 
 export const PROFILE: ProfileData = {
-  name: 'Devon Sato', // TODO: REPLACE
-  brandTag: 'Devon Sato', // TODO: REPLACE
-  role: 'Frontend & Creative Engineer',
-  status: 'AVAILABLE FOR ROLES // [REPLACE CITY]', // TODO: REPLACE
+  name: 'Abhed Srivastava',
+  brandTag: 'Abhed Srivastava',
+  role: "Data Analyst · BIT Mesra '27",
+  status: 'OPEN TO DATA ANALYTICS & ML ROLES · NEW DELHI, INDIA',
   headline:
-    'Building fast interfaces, custom WebGL pipelines, and dependable web software.',
-  bio: 'I architect low-latency web applications, custom GLSL rendering pipelines, and accessible design systems from first principles. Over the last five years I have shipped production geospatial viewers, collaborative editors, and maritime telemetry tools.',
-  email: 'hello@example.com', // TODO: REPLACE
-  resumeUrl: '/resume.pdf', // TODO: REPLACE — place PDF in public/resume.pdf
-  formspreeEndpoint: '', // TODO: REPLACE with Formspree URL to enable direct POST
+    'Turning operational data into fast warehouses, predictive models, and clear decisions.',
+  bio: 'Data Analyst and Mechanical Engineering undergraduate at BIT Mesra (2027) skilled in SQL Server (T-SQL), Python ETL pipelines, statistical hypothesis testing, and Power BI. Delivered a 3-tier Medallion warehouse (40% faster queries), a 0.837 ROC-AUC churn model, and recurring KPI reporting.',
+  email: 'abhed8604@gmail.com',
+  resumeUrl: '/resume.pdf',
+  formspreeEndpoint: '', // Keep mailto fallback until a Formspree endpoint is configured
   socials: [
     {
       id: 'github',
       label: 'GitHub',
-      href: 'https://github.com/abhed8604', // TODO: REPLACE
+      href: 'https://github.com/abhed8604',
     },
     {
       id: 'linkedin',
       label: 'LinkedIn',
-      href: 'https://www.linkedin.com/in/example', // TODO: REPLACE
-    },
-    {
-      id: 'x',
-      label: 'X',
-      href: 'https://x.com/example', // TODO: REPLACE
+      href: 'https://www.linkedin.com/in/abhedsrivastava/',
     },
   ],
   stack: [
-    'TypeScript',
-    'WebGL2 / GLSL',
-    'React',
-    'Node.js',
-    'PostgreSQL',
-    'Tailwind CSS',
+    'Python',
+    'SQL Server (T-SQL)',
+    'Power BI',
+    'Scikit-learn & XGBoost',
+    'PuLP Optimization',
+    'ETL & Star Schema',
   ],
 } as const;
 
 export const PROJECTS: readonly ProjectEntry[] = [
   {
-    title: 'CurrentMap',
-    metricBadge: '[PLACEHOLDER: 12k monthly views]', // TODO: REPLACE
+    title: 'Enterprise Data Warehouse & Analytics Pipeline',
+    date: 'Dec 2025',
+    metricBadge: '40% faster queries',
     summary:
-      'Real-time WebGL2 ocean current & bathymetry explorer streaming vector flow fields smoothly in the browser.',
-    tags: ['TypeScript', 'WebGL2', 'GLSL', 'GeoJSON'],
+      'Architected a 3-tier Medallion (Bronze/Silver/Gold) warehouse integrating 18,484 customers and 60,398+ sales rows from ERP/CRM CSVs via T-SQL stored procedures and SCD Type 2 logic. Modeled a Kimball Star Schema (dim_customers, dim_products, fact_sales) with SQL integrity checks and Power BI dashboards tracking 15+ sales and customer KPIs.',
+    tags: ['SQL Server', 'T-SQL', 'ETL', 'Kimball Star Schema', 'SCD Type 2', 'Power BI'],
     coverImage: '/assets/project-1.webp',
-    coverAlt: 'Glowing cyan and amber bathymetric ocean current contour chart',
-    liveUrl: 'https://example.com/currentmap', // TODO: REPLACE
-    repoUrl: 'https://github.com/example/currentmap', // TODO: REPLACE
+    coverAlt: 'Glowing cyan and amber bathymetric contour chart representing data warehouse flow',
+    repoUrl: 'https://github.com/abhed8604', // TODO: swap with specific repo URL if desired
   },
   {
-    title: 'LoomGraph',
-    metricBadge: '[PLACEHOLDER: <18ms sync]', // TODO: REPLACE
+    title: 'Customer Churn Analytics: Statistical Drivers & Predictive Modeling',
+    date: 'Feb 2026',
+    metricBadge: '0.837 ROC-AUC',
     summary:
-      'Collaborative node-graph notebook built with CRDT state synchronization and custom canvas rendering.',
-    tags: ['TypeScript', 'CRDTs', 'Canvas 2D', 'WebSockets'],
+      'Validated contract type as the top churn driver across 7,032 records using Chi-Square (χ² = 1179.55, p < 0.001), Welch’s t-test, ANOVA, Tukey HSD, and 95% CIs (42.7% month-to-month vs. 2.8% two-year churn). Engineered a 0–5 Compounding Risk Index and compared Logistic Regression, Random Forest, and XGBoost; Random Forest reached 0.837 ROC-AUC, 74.9% recall, and 0.633 F1-score with SHAP explainability.',
+    tags: ['Python', 'SciPy', 'Scikit-learn', 'XGBoost', 'SHAP', 'Streamlit'],
     coverImage: '/assets/project-2.webp',
-    coverAlt: 'Luminous celestial constellation of geometric nodes and connecting arcs',
-    liveUrl: 'https://example.com/loomgraph', // TODO: REPLACE
-    repoUrl: 'https://github.com/example/loomgraph', // TODO: REPLACE
+    coverAlt: 'Luminous constellation of connected nodes representing predictive churn modeling',
+    repoUrl: 'https://github.com/abhed8604',
   },
   {
-    title: 'WaveBench',
-    metricBadge: '[PLACEHOLDER: Open Source]', // TODO: REPLACE
+    title: 'Inventory Optimization Under Demand Uncertainty',
+    date: 'Jun 2026',
+    metricBadge: '+9.9% weekly profit',
     summary:
-      'Browser modular synthesizer pairing AudioWorklet DSP with reactive shader visualizations.',
-    tags: ['AudioWorklet', 'WebGL2', 'TypeScript', 'DSP'],
+      'Formulated a 25-segment piecewise-linear LP in PuLP to optimize weekly orders for 6 SKUs under $6,000 capital and 350 sq. ft. space limits with holding costs and a 0.5×-margin stockout penalty. Simulated 5,000 demand weeks via Monte Carlo, lifting weekly profit by 9.9% ($30K+ annualized), 5th-percentile profit by 7.3%, and service level by 15.9 pp (65.8%).',
+    tags: ['Python', 'PuLP', 'Linear Programming', 'Monte Carlo', 'Pandas', 'NumPy', 'Matplotlib'],
     coverImage: '/assets/project-3.webp',
-    coverAlt: 'Bioluminescent teal and soft gold harmonic waves across dark water',
-    liveUrl: 'https://example.com/wavebench', // TODO: REPLACE
-    repoUrl: 'https://github.com/example/wavebench', // TODO: REPLACE
-  },
-  {
-    title: 'BerthDesk',
-    metricBadge: '[PLACEHOLDER: Internal Tool]', // TODO: REPLACE
-    summary:
-      'High-contrast port scheduling and telemetry interface built for low-bandwidth maritime terminals.',
-    tags: ['React', 'PostgreSQL', 'Node.js', 'Tailwind CSS'],
-    coverImage: '/assets/project-4.webp',
-    coverAlt: 'Isometric coastal lighthouse beacon casting concentric glowing radar rings',
-    liveUrl: 'https://example.com/berthdesk', // TODO: REPLACE
-    repoUrl: 'https://github.com/example/berthdesk', // TODO: REPLACE
+    coverAlt: 'Harmonic concentric waves representing Monte Carlo demand simulation and optimization',
+    repoUrl: 'https://github.com/abhed8604',
   },
 ] as const;
 
 export const EXPERIENCE: readonly ExperienceEntry[] = [
   {
-    company: 'Harborline Systems',
-    role: 'Senior Frontend Engineer',
-    dates: '2024 — Present', // TODO: REPLACE
-    location: 'Seattle, WA', // TODO: REPLACE
+    company: 'Madhav Constech Private Limited',
+    role: 'Data Analyst Intern',
+    dates: 'May 2026 — Jul 2026',
+    location: 'Ranchi, India',
     bullets: [
-      'Rebuilt the live vessel routing viewport on a custom WebGL2 tile renderer, cutting frame times from 34ms to 6ms on integrated GPUs.',
-      'Designed an offline-first terminal scheduling table supporting 8,000+ daily berth updates with optimistic sync and zero layout shift.',
+      'Built Python and SQL ETL pipelines to ingest, validate, deduplicate, and standardize multi-source records.',
+      'Developed reusable SQL transformation and aggregation views supporting recurring BI and KPI reporting.',
+      'Replaced manual spreadsheet workflows with Python and SQL scripts, improving cross-team data consistency.',
     ],
   },
   {
-    company: 'Alder & Co. Digital',
-    role: 'Creative Software Engineer',
-    dates: '2022 — 2024', // TODO: REPLACE
-    location: 'Portland, OR', // TODO: REPLACE
+    company: 'Birla Institute of Technology, Mesra',
+    role: 'B.Tech, Mechanical Engineering · CGPA 8.0/10',
+    dates: '2023 — 2027 (Expected)',
+    location: 'Ranchi, India',
     bullets: [
-      'Delivered interactive product launches and data-driven editorial stories in TypeScript and GLSL while holding 98+ Lighthouse performance.',
-      'Built a shared accessible component library and automated visual regression suite adopted across 14 client web applications.',
+      'Winner, B-Plan Competition (2024): pitched a laptop external GPU enclosure balancing weight, battery life, and cost; awarded INR 10,000.',
+      'Core Team Member, Bitotsav 2025 (Feb 2025): led on-ground operations for 20+ events with 10+ volunteers and built a Python + Google Sheets script flagging scheduling conflicts in real time.',
+      'Member, National Service Scheme (NSS), BIT Mesra (2023–2025): coordinated logistics, donor flow, and refreshments for a campus-wide blood donation drive.',
     ],
   },
+] as const;
+
+export const SKILLS_GROUPS: readonly SkillGroup[] = [
   {
-    company: 'Tidewater Software',
-    role: 'Frontend Developer',
-    dates: '2020 — 2022', // TODO: REPLACE
-    location: 'San Diego, CA', // TODO: REPLACE
-    bullets: [
-      'Implemented real-time buoy telemetry dashboards in React and WebSockets with strict reconnect backoff and 4 Hz DOM throttling.',
-      'Reduced initial JavaScript bundle weight by 48% through route-level code splitting and replacing heavy chart dependencies.',
-    ],
+    label: 'Languages',
+    items: ['Python', 'SQL', 'C', 'C++', 'JavaScript', 'Bash'],
+  },
+  {
+    label: 'Analytics & Optimization',
+    items: ['Pandas', 'NumPy', 'SciPy', 'Matplotlib', 'Power BI', 'PuLP', 'Linear Programming', 'Monte Carlo'],
+  },
+  {
+    label: 'Machine Learning & Stats',
+    items: ['Scikit-learn', 'XGBoost', 'SHAP', 'Hypothesis Testing (Chi-Square, ANOVA, t-test)'],
+  },
+  {
+    label: 'Databases & ETL',
+    items: ['SQL Server (T-SQL)', 'MySQL', 'SQLite', 'ETL Pipelines', 'Kimball Star Schema', 'Data Warehousing'],
+  },
+  {
+    label: 'Developer Tools',
+    items: ['Git', 'GitHub', 'Linux', 'Streamlit'],
   },
 ] as const;
