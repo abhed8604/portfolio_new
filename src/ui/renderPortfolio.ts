@@ -1,0 +1,858 @@
+import { EXPERIENCE, PROFILE, PROJECTS, type SocialLink } from '../data/portfolio';
+import type { ClimateIndex, EngineTelemetry } from '../graphics/engine';
+
+export interface PortfolioUiHandle {
+  readonly sections: readonly HTMLElement[];
+  readonly progressBarEl: HTMLElement;
+  readonly needleEl: SVGSVGElement;
+  readonly setActiveChapter: (chapter: ClimateIndex) => void;
+  readonly setMotionState: (enabled: boolean) => void;
+  readonly updateTelemetry: (telemetry: EngineTelemetry) => void;
+}
+
+export interface RenderPortfolioOptions {
+  readonly root: HTMLElement;
+  readonly initialMotion: boolean;
+  readonly onChapterSelect: (chapter: ClimateIndex) => void;
+  readonly onToggleMotion: () => void;
+}
+
+const CHAPTER_LABELS: readonly { readonly code: string; readonly name: string }[] = [
+  { code: '00', name: 'Dawn' },
+  { code: '01', name: 'Sakura' },
+  { code: '02', name: 'Canals' },
+  { code: '03', name: 'Calm' },
+];
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createSvg(
+  viewBox: string,
+  className: string,
+  paths: readonly {
+    readonly tag: 'path' | 'circle' | 'polygon' | 'line' | 'rect';
+    readonly attrs: Record<string, string>;
+  }[],
+): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', className);
+
+  for (const item of paths) {
+    const el = document.createElementNS(SVG_NS, item.tag);
+    for (const [k, v] of Object.entries(item.attrs)) {
+      el.setAttribute(k, v);
+    }
+    svg.append(el);
+  }
+  return svg;
+}
+
+function compassIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '9' } },
+    { tag: 'polygon', attrs: { points: '15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5' } },
+    { tag: 'line', attrs: { x1: '12', y1: '2', x2: '12', y2: '4' } },
+    { tag: 'line', attrs: { x1: '12', y1: '20', x2: '12', y2: '22' } },
+    { tag: 'line', attrs: { x1: '2', y1: '12', x2: '4', y2: '12' } },
+    { tag: 'line', attrs: { x1: '20', y1: '12', x2: '22', y2: '12' } },
+  ]);
+}
+
+function externalLinkIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M14 4h6v6' } },
+    { tag: 'path', attrs: { d: 'M10 14L20 4' } },
+    { tag: 'path', attrs: { d: 'M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5' } },
+  ]);
+}
+
+function downloadIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M12 4v11' } },
+    { tag: 'path', attrs: { d: 'M7 11l5 5 5-5' } },
+    { tag: 'path', attrs: { d: 'M4 19h16' } },
+  ]);
+}
+
+function codeIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M8 7l-5 5 5 5' } },
+    { tag: 'path', attrs: { d: 'M16 7l5 5-5 5' } },
+    { tag: 'path', attrs: { d: 'M14 4l-4 16' } },
+  ]);
+}
+
+function copyIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'rect', attrs: { x: '9', y: '9', width: '11', height: '11', rx: '2' } },
+    { tag: 'path', attrs: { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' } },
+  ]);
+}
+
+function alertIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '9' } },
+    { tag: 'line', attrs: { x1: '12', y1: '8', x2: '12', y2: '12' } },
+    { tag: 'line', attrs: { x1: '12', y1: '16', x2: '12.01', y2: '16' } },
+  ]);
+}
+
+function socialIcon(id: SocialLink['id'], className: string): SVGSVGElement {
+  if (id === 'github') {
+    return createSvg('0 0 24 24', className, [
+      {
+        tag: 'path',
+        attrs: {
+          d: 'M9 19c-4.5 1.4-4.5-2.3-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.5-.6 1.2-.5 2V22',
+        },
+      },
+    ]);
+  }
+  if (id === 'linkedin') {
+    return createSvg('0 0 24 24', className, [
+      { tag: 'rect', attrs: { x: '3', y: '3', width: '18', height: '18', rx: '3' } },
+      { tag: 'line', attrs: { x1: '8', y1: '11', x2: '8', y2: '16' } },
+      { tag: 'line', attrs: { x1: '8', y1: '8', x2: '8.01', y2: '8' } },
+      { tag: 'path', attrs: { d: 'M12 16v-5m0 2a2.5 2.5 0 0 1 5 0v3' } },
+    ]);
+  }
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M4 4l16 16' } },
+    { tag: 'path', attrs: { d: 'M20 4L4 20' } },
+  ]);
+}
+
+function createArrowRightSvg(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M5 12h14' } },
+    { tag: 'path', attrs: { d: 'M13 6l6 6-6 6' } },
+  ]);
+}
+
+function createChapterHeading(caption: string, heading: string): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'mb-8';
+
+  const cap = document.createElement('p');
+  cap.className = 'accent-warm-text font-mono text-xs font-medium tracking-[0.14em] uppercase';
+  cap.textContent = caption;
+
+  const h2 = document.createElement('h2');
+  h2.className = 'mt-2 text-3xl font-semibold tracking-tight text-slate-50 md:text-4xl';
+  h2.textContent = heading;
+
+  wrap.append(cap, h2);
+  return wrap;
+}
+
+function addCornerBrackets(card: HTMLElement): void {
+  const positions = [
+    'top-2.5 left-2.5 border-t border-l',
+    'top-2.5 right-2.5 border-t border-r',
+    'bottom-2.5 left-2.5 border-b border-l',
+    'bottom-2.5 right-2.5 border-b border-r',
+  ];
+  for (const pos of positions) {
+    const bracket = document.createElement('span');
+    bracket.setAttribute('aria-hidden', 'true');
+    bracket.className = `accent-warm-border pointer-events-none absolute h-2.5 w-2.5 opacity-70 ${pos}`;
+    card.append(bracket);
+  }
+}
+
+export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHandle {
+  const { root, initialMotion, onChapterSelect, onToggleMotion } = options;
+  root.innerHTML = '';
+
+  // Mobile/Tablet top scroll progress bar (< 1024px)
+  const progressBarEl = document.createElement('div');
+  progressBarEl.setAttribute('aria-hidden', 'true');
+  progressBarEl.className =
+    'accent-progress pointer-events-none fixed top-0 right-0 left-0 z-30 h-[2px] origin-left scale-x-0 lg:hidden';
+  root.append(progressBarEl);
+
+  // Fixed Top Header
+  const header = document.createElement('header');
+  header.className =
+    'surface-bar fixed top-0 right-0 left-0 z-20 border-b px-4 py-2.5 sm:px-6 lg:px-8';
+
+  const headerInner = document.createElement('div');
+  headerInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-3';
+
+  const brandLink = document.createElement('a');
+  brandLink.href = '#hero';
+  brandLink.className =
+    'flex min-h-8 shrink-0 items-center gap-1.5 font-semibold tracking-wider text-slate-100 hover:text-white sm:gap-2';
+  brandLink.append(compassIcon('accent-warm-text h-4 w-4 shrink-0'));
+  const brandSpan = document.createElement('span');
+  brandSpan.className = 'font-mono text-[11px] tracking-wider whitespace-nowrap sm:text-sm sm:tracking-widest';
+  brandSpan.textContent = PROFILE.brandTag;
+  brandLink.append(brandSpan);
+
+  const navWrap = document.createElement('div');
+  navWrap.className = 'flex shrink-0 items-center gap-1.5 sm:gap-3';
+
+  const topNav = document.createElement('nav');
+  topNav.setAttribute('aria-label', 'Primary');
+  topNav.className = 'hidden items-center gap-4 text-sm text-slate-200 sm:flex';
+
+  const navItems: readonly { label: string; href: string }[] = [
+    { label: 'Projects', href: '#projects' },
+    { label: 'Experience', href: '#experience' },
+    { label: 'Contact', href: '#contact' },
+  ];
+  for (const item of navItems) {
+    const a = document.createElement('a');
+    a.href = item.href;
+    a.className = 'min-h-8 inline-flex items-center px-1 font-medium text-slate-200 transition-colors hover:text-white';
+    a.textContent = item.label;
+    topNav.append(a);
+  }
+
+  const resumeLink = document.createElement('a');
+  resumeLink.href = PROFILE.resumeUrl;
+  resumeLink.target = '_blank';
+  resumeLink.rel = 'noopener noreferrer';
+  resumeLink.className =
+    'accent-border active:scale-[0.98] inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-white/5 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-100 transition-transform hover:bg-white/10 sm:px-3';
+  resumeLink.textContent = 'Resume';
+
+  const motionBtn = document.createElement('button');
+  motionBtn.type = 'button';
+  motionBtn.setAttribute('aria-pressed', String(initialMotion));
+  motionBtn.className =
+    'active:scale-[0.98] inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-xs whitespace-nowrap text-slate-200 transition-transform hover:bg-white/10';
+  const motionDot = document.createElement('span');
+  motionDot.setAttribute('aria-hidden', 'true');
+  motionDot.className = 'h-1.5 w-1.5 rounded-full';
+  const motionText = document.createElement('span');
+  motionBtn.append(motionDot, motionText);
+
+  const syncMotionButton = (enabled: boolean): void => {
+    motionBtn.setAttribute('aria-pressed', String(enabled));
+    motionText.textContent = enabled ? 'Motion: On' : 'Motion: Off';
+    motionDot.className = enabled
+      ? 'accent-dot h-1.5 w-1.5 rounded-full'
+      : 'h-1.5 w-1.5 rounded-full bg-slate-500';
+  };
+  syncMotionButton(initialMotion);
+  motionBtn.addEventListener('click', onToggleMotion);
+
+  navWrap.append(topNav, resumeLink, motionBtn);
+  headerInner.append(brandLink, navWrap);
+  header.append(headerInner);
+  root.append(header);
+
+  // Right-Edge Desktop Log Pose Rail
+  const rail = document.createElement('nav');
+  rail.setAttribute('aria-label', 'Chapter navigation');
+  rail.className =
+    'fixed top-1/2 right-6 z-20 hidden -translate-y-1/2 flex-col items-end gap-4 lg:flex';
+
+  const dialWrap = document.createElement('div');
+  dialWrap.className =
+    'surface-bar flex h-11 w-11 items-center justify-center rounded-full border shadow-lg';
+  const needleEl = createSvg('0 0 24 24', 'accent-warm-text log-pose-needle h-5 w-5', [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '9' } },
+    { tag: 'polygon', attrs: { points: '12 5 14 12 12 19 10 12 12 5' } },
+  ]);
+  dialWrap.append(needleEl);
+  rail.append(dialWrap);
+
+  const railButtons: HTMLButtonElement[] = [];
+  const railDots: HTMLSpanElement[] = [];
+  const railList = document.createElement('div');
+  railList.className = 'flex flex-col items-end gap-2';
+
+  CHAPTER_LABELS.forEach((ch, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      'surface-bar active:scale-[0.98] group flex min-h-8 cursor-pointer items-center gap-2.5 rounded-full border px-3 py-1 font-mono text-[11px] tracking-wider transition-transform';
+    btn.addEventListener('click', () => onChapterSelect(idx as ClimateIndex));
+
+    const label = document.createElement('span');
+    label.textContent = `${ch.code} ${ch.name}`;
+
+    const dot = document.createElement('span');
+    dot.setAttribute('aria-hidden', 'true');
+    dot.className = 'h-2 w-2 rounded-full transition-colors';
+
+    btn.append(label, dot);
+    railList.append(btn);
+    railButtons.push(btn);
+    railDots.push(dot);
+  });
+
+  rail.append(railList);
+  root.append(rail);
+
+  const setActiveChapter = (chapter: ClimateIndex): void => {
+    railButtons.forEach((btn, idx) => {
+      const isCurrent = idx === chapter;
+      if (isCurrent) {
+        btn.setAttribute('aria-current', 'location');
+        btn.classList.add('accent-text', 'accent-border');
+        btn.classList.remove('text-slate-300');
+        railDots[idx].className = 'accent-dot h-2 w-2 rounded-full';
+      } else {
+        btn.removeAttribute('aria-current');
+        btn.classList.remove('accent-text', 'accent-border');
+        btn.classList.add('text-slate-300');
+        railDots[idx].className = 'h-2 w-2 rounded-full bg-slate-500';
+      }
+    });
+  };
+  setActiveChapter(0);
+
+  // Main Scrollable Editorial Track
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  main.className =
+    'relative z-10 mx-auto w-full max-w-[640px] px-5 pb-24 lg:mx-0 lg:ml-[6vw] lg:max-w-[600px] lg:px-0';
+
+  // --- SECTION 0: HERO ---
+  const heroSection = document.createElement('section');
+  heroSection.id = 'hero';
+  heroSection.dataset.chapter = '0';
+  heroSection.className = 'flex min-h-[100dvh] flex-col justify-center pt-16 pb-14 sm:pt-20 sm:pb-16';
+
+  const statusPill = document.createElement('div');
+  statusPill.className =
+    'surface-card mb-6 inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-wider text-slate-200';
+  const statusDot = document.createElement('span');
+  statusDot.setAttribute('aria-hidden', 'true');
+  statusDot.className = 'accent-dot h-2 w-2 rounded-full';
+  const statusText = document.createElement('span');
+  statusText.textContent = PROFILE.status;
+  statusPill.append(statusDot, statusText);
+
+  const roleLine = document.createElement('p');
+  roleLine.className = 'accent-warm-text font-mono text-xs font-medium tracking-[0.14em] uppercase';
+  roleLine.textContent = `${PROFILE.name} — ${PROFILE.role}`;
+
+  const h1 = document.createElement('h1');
+  h1.className =
+    'mt-3 text-4xl leading-[1.08] font-semibold tracking-tight text-slate-50 md:text-5xl';
+  h1.textContent = PROFILE.headline;
+
+  const bioP = document.createElement('p');
+  bioP.className = 'mt-5 max-w-[54ch] text-base leading-relaxed text-slate-200 md:text-lg';
+  bioP.textContent = PROFILE.bio;
+
+  const ctaRow = document.createElement('div');
+  ctaRow.className = 'mt-7 flex flex-wrap items-center gap-3';
+
+  const primaryCta = document.createElement('a');
+  primaryCta.href = '#projects';
+  primaryCta.className =
+    'accent-cta active:scale-[0.98] inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-lg';
+  primaryCta.append(document.createTextNode('View Projects'), createArrowRightSvg('h-4 w-4'));
+
+  const secondaryCta = document.createElement('a');
+  secondaryCta.href = PROFILE.resumeUrl;
+  secondaryCta.download = '';
+  secondaryCta.className =
+    'surface-card active:scale-[0.98] inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-slate-100 hover:text-white';
+  secondaryCta.append(downloadIcon('accent-warm-text h-4 w-4'), document.createTextNode('Download Resume'));
+
+  ctaRow.append(primaryCta, secondaryCta);
+
+  const stackList = document.createElement('ul');
+  stackList.setAttribute('aria-label', 'Core technologies');
+  stackList.className = 'mt-8 flex flex-wrap gap-2';
+  for (const tech of PROFILE.stack) {
+    const li = document.createElement('li');
+    li.className =
+      'surface-bar rounded-lg border px-2.5 py-1 font-mono text-xs text-slate-200';
+    li.textContent = tech;
+    stackList.append(li);
+  }
+
+  heroSection.append(statusPill, roleLine, h1, bioP, ctaRow, stackList);
+
+  // --- SECTION 1: PROJECTS ---
+  const projectsSection = document.createElement('section');
+  projectsSection.id = 'projects';
+  projectsSection.dataset.chapter = '1';
+  projectsSection.className = 'py-20 lg:py-28';
+  projectsSection.append(
+    createChapterHeading('01 // SAKURA HARBOR — ACTIVE DOSSIERS', 'Selected Projects'),
+  );
+
+  const projectsGrid = document.createElement('div');
+  projectsGrid.className = 'grid gap-7';
+
+  for (const project of PROJECTS) {
+    const card = document.createElement('article');
+    card.className = 'surface-card relative overflow-hidden rounded-2xl p-5 sm:p-6';
+    addCornerBrackets(card);
+
+    const coverWrap = document.createElement('div');
+    coverWrap.className = 'mb-5 overflow-hidden rounded-xl border border-white/10 bg-slate-950';
+    const img = document.createElement('img');
+    img.src = project.coverImage;
+    img.alt = project.coverAlt;
+    img.width = 960;
+    img.height = 600;
+    img.loading = 'lazy';
+    img.className = 'aspect-[16/10] w-full object-cover';
+    coverWrap.append(img);
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'flex flex-wrap items-baseline justify-between gap-2';
+    const h3 = document.createElement('h3');
+    h3.className = 'text-xl font-semibold tracking-tight text-slate-50';
+    h3.textContent = project.title;
+    const badge = document.createElement('span');
+    badge.className =
+      'accent-text accent-border rounded-full border bg-white/5 px-2.5 py-0.5 font-mono text-[11px]';
+    badge.textContent = project.metricBadge;
+    titleRow.append(h3, badge);
+
+    const summary = document.createElement('p');
+    summary.className = 'mt-2.5 text-sm leading-relaxed text-slate-300';
+    summary.textContent = project.summary;
+
+    const tags = document.createElement('ul');
+    tags.className = 'mt-4 flex flex-wrap gap-1.5';
+    for (const tag of project.tags) {
+      const li = document.createElement('li');
+      li.className =
+        'rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-slate-300';
+      li.textContent = tag;
+      tags.append(li);
+    }
+
+    const linkRow = document.createElement('div');
+    linkRow.className = 'mt-5 flex flex-wrap items-center gap-4 border-t border-white/10 pt-4';
+
+    const liveLink = document.createElement('a');
+    liveLink.href = project.liveUrl;
+    liveLink.target = '_blank';
+    liveLink.rel = 'noopener noreferrer';
+    liveLink.className =
+      'accent-text active:scale-[0.98] inline-flex min-h-8 items-center gap-1.5 text-sm font-medium transition-transform hover:underline';
+    liveLink.append(
+      document.createTextNode('Live Demo'),
+      externalLinkIcon('h-3.5 w-3.5'),
+    );
+
+    const repoLink = document.createElement('a');
+    repoLink.href = project.repoUrl;
+    repoLink.target = '_blank';
+    repoLink.rel = 'noopener noreferrer';
+    repoLink.className =
+      'active:scale-[0.98] inline-flex min-h-8 items-center gap-1.5 text-sm font-medium text-slate-200 transition-transform hover:text-white hover:underline';
+    repoLink.append(codeIcon('h-3.5 w-3.5'), document.createTextNode('GitHub'));
+
+    linkRow.append(liveLink, repoLink);
+    card.append(coverWrap, titleRow, summary, tags, linkRow);
+    projectsGrid.append(card);
+  }
+  projectsSection.append(projectsGrid);
+
+  // --- SECTION 2: EXPERIENCE ---
+  const expSection = document.createElement('section');
+  expSection.id = 'experience';
+  expSection.dataset.chapter = '2';
+  expSection.className = 'py-20 lg:py-28';
+  expSection.append(
+    createChapterHeading('02 // CANAL CITY — SHIPYARD LOG', 'Experience'),
+  );
+
+  const timeline = document.createElement('ol');
+  timeline.className = 'timeline-rail ml-2 space-y-6 pl-6';
+
+  for (const job of EXPERIENCE) {
+    const li = document.createElement('li');
+    li.className = 'relative';
+
+    const node = document.createElement('span');
+    node.setAttribute('aria-hidden', 'true');
+    node.className =
+      'accent-dot absolute top-6 -left-[29px] h-2.5 w-2.5 rounded-full ring-4 ring-[#080D16]';
+
+    const card = document.createElement('article');
+    card.className = 'surface-card rounded-2xl p-5 sm:p-6';
+
+    const top = document.createElement('div');
+    top.className = 'flex flex-wrap items-baseline justify-between gap-2';
+    const title = document.createElement('h3');
+    title.className = 'text-lg font-semibold text-slate-50';
+    title.textContent = `${job.role} · ${job.company}`;
+    const dates = document.createElement('span');
+    dates.className = 'accent-warm-text font-mono text-xs';
+    dates.textContent = job.dates;
+    top.append(title, dates);
+
+    const loc = document.createElement('p');
+    loc.className = 'mt-1 font-mono text-xs text-slate-400';
+    loc.textContent = job.location;
+
+    const bullets = document.createElement('ul');
+    bullets.className = 'mt-3.5 space-y-2 text-sm leading-relaxed text-slate-300';
+    for (const line of job.bullets) {
+      const b = document.createElement('li');
+      b.className = 'flex gap-2.5';
+      const dash = document.createElement('span');
+      dash.setAttribute('aria-hidden', 'true');
+      dash.className = 'accent-text font-mono';
+      dash.textContent = '—';
+      const txt = document.createElement('span');
+      txt.textContent = line;
+      b.append(dash, txt);
+      bullets.append(b);
+    }
+
+    card.append(top, loc, bullets);
+    li.append(node, card);
+    timeline.append(li);
+  }
+  expSection.append(timeline);
+
+  // --- SECTION 3: CONTACT ---
+  const contactSection = document.createElement('section');
+  contactSection.id = 'contact';
+  contactSection.dataset.chapter = '3';
+  contactSection.className = 'flex min-h-[88dvh] flex-col justify-center py-20 lg:py-28';
+  contactSection.append(
+    createChapterHeading('03 // CALM BELT — OPEN CHANNEL', 'Get in Touch'),
+  );
+
+  const contactCard = document.createElement('div');
+  contactCard.className = 'surface-card rounded-2xl p-5 sm:p-6';
+
+  const directRow = document.createElement('div');
+  directRow.className =
+    'flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.setAttribute('aria-label', `Copy email address ${PROFILE.email}`);
+  copyBtn.className =
+    'accent-border active:scale-[0.98] inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border bg-white/5 px-3.5 py-2 font-mono text-xs text-slate-100 transition-transform hover:bg-white/10';
+  copyBtn.append(copyIcon('accent-warm-text h-4 w-4'), document.createTextNode(PROFILE.email));
+
+  const copyStatus = document.createElement('p');
+  copyStatus.setAttribute('aria-live', 'polite');
+  copyStatus.className = 'accent-text min-h-5 font-mono text-xs';
+
+  copyBtn.addEventListener('click', () => {
+    const announceCopied = () => {
+      copyStatus.textContent = `Copied ${PROFILE.email}`;
+      window.setTimeout(() => {
+        if (copyStatus.textContent === `Copied ${PROFILE.email}`) {
+          copyStatus.textContent = '';
+        }
+      }, 3000);
+    };
+
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(PROFILE.email).then(announceCopied).catch(announceCopied);
+    } else {
+      announceCopied();
+    }
+  });
+
+  const socialRow = document.createElement('div');
+  socialRow.className = 'flex items-center gap-2';
+  for (const s of PROFILE.socials) {
+    const a = document.createElement('a');
+    a.href = s.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className =
+      'active:scale-[0.98] inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-transform hover:border-white/25 hover:text-white';
+    a.append(socialIcon(s.id, 'h-3.5 w-3.5'), document.createTextNode(s.label));
+    socialRow.append(a);
+  }
+
+  directRow.append(copyBtn, socialRow);
+
+  // Contact Form with validate-input-after-interaction pattern
+  const form = document.createElement('form');
+  form.noValidate = true;
+  form.className = 'mt-5 space-y-4';
+
+  const makeField = (opts: {
+    id: string;
+    name: string;
+    label: string;
+    type?: 'text' | 'email';
+    autocomplete: string;
+    errorText: string;
+    isTextarea?: boolean;
+    minLength?: number;
+  }) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col gap-1.5';
+
+    const label = document.createElement('label');
+    label.htmlFor = opts.id;
+    label.className = 'text-xs font-medium tracking-wide text-slate-200';
+    label.textContent = opts.label;
+
+    const control = opts.isTextarea
+      ? document.createElement('textarea')
+      : document.createElement('input');
+    control.id = opts.id;
+    control.name = opts.name;
+    control.required = true;
+    control.setAttribute('autocomplete', opts.autocomplete);
+    control.setAttribute('aria-invalid', 'false');
+    control.dataset.error = `${opts.id}-error`;
+
+    if (control instanceof HTMLInputElement) {
+      control.type = opts.type ?? 'text';
+      if (opts.type === 'email') {
+        control.setAttribute('autocorrect', 'off');
+        control.setAttribute('autocapitalize', 'none');
+        control.spellcheck = false;
+      }
+      if (opts.minLength) control.minLength = opts.minLength;
+      control.className = 'field-control min-h-11 rounded-xl px-3.5 py-2.5 text-sm';
+    } else {
+      control.rows = 4;
+      if (opts.minLength) control.minLength = opts.minLength;
+      control.className = 'field-control min-h-28 resize-y rounded-xl px-3.5 py-2.5 text-sm';
+    }
+
+    const err = document.createElement('p');
+    err.id = `${opts.id}-error`;
+    err.className = 'field-error items-center gap-1.5 text-xs';
+    const errText = document.createElement('span');
+    errText.textContent = opts.errorText;
+    err.append(alertIcon('h-3.5 w-3.5 shrink-0'), errText);
+
+    wrap.append(label, control, err);
+    return { wrap, control, err };
+  };
+
+  const nameField = makeField({
+    id: 'contact-name',
+    name: 'name',
+    label: 'Name',
+    autocomplete: 'name',
+    minLength: 2,
+    errorText: 'Please enter your name (at least 2 characters).',
+  });
+
+  const emailField = makeField({
+    id: 'contact-email',
+    name: 'email',
+    label: 'Email',
+    type: 'email',
+    autocomplete: 'email',
+    errorText: 'Enter an email address in the format you@example.com.',
+  });
+
+  const msgField = makeField({
+    id: 'contact-message',
+    name: 'message',
+    label: 'Message',
+    autocomplete: 'off',
+    minLength: 10,
+    isTextarea: true,
+    errorText: 'Please write a short message (at least 10 characters).',
+  });
+
+  const fields = [nameField.control, emailField.control, msgField.control];
+  const interacted = new WeakSet<HTMLElement>();
+
+  const validateControl = (el: HTMLInputElement | HTMLTextAreaElement): boolean => {
+    const trimmedValid =
+      el.type === 'email'
+        ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value.trim())
+        : el.value.trim().length >= (el.minLength > 0 ? el.minLength : 1);
+    const valid = el.validity.valid && trimmedValid;
+    el.classList.toggle('field-invalid', !valid);
+    el.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    const errorId = el.dataset.error;
+    if (errorId) {
+      if (valid) {
+        el.removeAttribute('aria-describedby');
+      } else {
+        el.setAttribute('aria-describedby', errorId);
+      }
+    }
+    return valid;
+  };
+
+  for (const field of fields) {
+    field.addEventListener('blur', () => {
+      if (field.value.length > 0 || interacted.has(field)) {
+        interacted.add(field);
+        validateControl(field);
+      }
+    });
+    field.addEventListener('input', () => {
+      interacted.add(field);
+      if (field.getAttribute('aria-invalid') === 'true') {
+        validateControl(field);
+      }
+    });
+  }
+
+  const submitRow = document.createElement('div');
+  submitRow.className = 'flex flex-wrap items-center justify-between gap-3 pt-1';
+
+  const submitBtn = document.createElement('button');
+  submitBtn.type = 'submit';
+  submitBtn.className =
+    'accent-cta active:scale-[0.98] inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold';
+  submitBtn.textContent = PROFILE.formspreeEndpoint
+    ? 'Send Message'
+    : 'Compose in Email Client';
+
+  const formStatus = document.createElement('p');
+  formStatus.setAttribute('aria-live', 'polite');
+  formStatus.className = 'text-xs text-slate-300';
+
+  submitRow.append(submitBtn, formStatus);
+  form.append(nameField.wrap, emailField.wrap, msgField.wrap, submitRow);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    let firstInvalid: HTMLInputElement | HTMLTextAreaElement | null = null;
+    for (const field of fields) {
+      interacted.add(field);
+      const ok = validateControl(field);
+      if (!ok && !firstInvalid) {
+        firstInvalid = field;
+      }
+    }
+    if (firstInvalid) {
+      firstInvalid.focus();
+      formStatus.textContent = 'Please fix the highlighted fields above.';
+      return;
+    }
+
+    const senderName = nameField.control.value.trim();
+    const senderEmail = emailField.control.value.trim();
+    const body = msgField.control.value.trim();
+
+    if (PROFILE.formspreeEndpoint) {
+      submitBtn.disabled = true;
+      formStatus.textContent = 'Sending message...';
+      try {
+        const res = await fetch(PROFILE.formspreeEndpoint, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name: senderName, email: senderEmail, message: body }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        form.reset();
+        for (const field of fields) {
+          field.classList.remove('field-invalid');
+          field.setAttribute('aria-invalid', 'false');
+          field.removeAttribute('aria-describedby');
+        }
+        formStatus.textContent = 'Message sent. Thanks for reaching out.';
+      } catch {
+        formStatus.textContent = 'Could not send right now. Try copying the email address above.';
+      } finally {
+        submitBtn.disabled = false;
+      }
+      return;
+    }
+
+    const subject = encodeURIComponent(`Portfolio Inquiry from ${senderName}`);
+    const mailBody = encodeURIComponent(
+      `From: ${senderName} <${senderEmail}>\n\n${body}`,
+    );
+    formStatus.textContent = `Opening email client addressed to ${PROFILE.email}...`;
+    window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${mailBody}`;
+  });
+
+  contactCard.append(directRow, copyStatus, form);
+  contactSection.append(contactCard);
+
+  main.append(heroSection, projectsSection, expSection, contactSection);
+  root.append(main);
+
+  // Bottom Telemetry Strip (4 Hz cached DOM refs)
+  const footer = document.createElement('aside');
+  footer.setAttribute('aria-label', 'Live scene telemetry');
+  footer.className =
+    'surface-bar fixed right-0 bottom-0 left-0 z-20 border-t px-4 py-2 font-mono text-xs text-slate-300 sm:px-6';
+
+  const footerInner = document.createElement('div');
+  footerInner.className = 'mx-auto flex max-w-7xl items-center justify-between gap-2';
+
+  const metricsLine = document.createElement('p');
+  metricsLine.className = 'truncate';
+
+  const seaSpan = document.createElement('span');
+  seaSpan.className = 'accent-text';
+  seaSpan.textContent = 'dawn_coast';
+
+  const pitchSpan = document.createElement('span');
+  pitchSpan.textContent = '+0.0°';
+
+  const windSpan = document.createElement('span');
+  windSpan.textContent = '8.4kt';
+
+  const particlesSpan = document.createElement('span');
+  particlesSpan.textContent = '104';
+
+  const fpsSpan = document.createElement('span');
+  fpsSpan.className = 'accent-warm-text';
+  fpsSpan.textContent = '60fps';
+
+  const desktopOnlyWrap = document.createElement('span');
+  desktopOnlyWrap.className = 'hidden sm:inline';
+  desktopOnlyWrap.append(
+    document.createTextNode(' | wind: '),
+    windSpan,
+    document.createTextNode(' | particles: '),
+    particlesSpan,
+  );
+
+  metricsLine.append(
+    document.createTextNode('sea: '),
+    seaSpan,
+    document.createTextNode(' | pitch: '),
+    pitchSpan,
+    desktopOnlyWrap,
+    document.createTextNode(' | '),
+    fpsSpan,
+  );
+
+  const gridBadge = document.createElement('span');
+  gridBadge.className = 'hidden text-[11px] text-slate-400 md:inline';
+  gridBadge.textContent = 'WebGL2';
+
+  footerInner.append(metricsLine, gridBadge);
+  footer.append(footerInner);
+  root.append(footer);
+
+  return {
+    sections: [heroSection, projectsSection, expSection, contactSection],
+    progressBarEl,
+    needleEl,
+    setActiveChapter,
+    setMotionState: syncMotionButton,
+    updateTelemetry(telemetry: EngineTelemetry): void {
+      seaSpan.textContent = telemetry.seaName;
+      const sign = telemetry.pitchDeg >= 0 ? '+' : '';
+      pitchSpan.textContent = `${sign}${telemetry.pitchDeg.toFixed(1)}°`;
+      windSpan.textContent = `${telemetry.windKt.toFixed(1)}kt`;
+      particlesSpan.textContent = String(telemetry.particles);
+      fpsSpan.textContent = telemetry.motionEnabled ? `${telemetry.fps}fps` : 'static';
+      gridBadge.textContent = `${telemetry.gridW}×${telemetry.gridH} · ${telemetry.isHDR ? 'HDR' : 'LDR'}`;
+    },
+  };
+}

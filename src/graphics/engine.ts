@@ -1,0 +1,889 @@
+import {
+  CLIMATES,
+  createMutableClimateState,
+  interpolateClimate,
+  type MutableClimateState,
+} from './climates';
+import { FboManager } from './fbo';
+import bloomBlurFrag from './shaders/bloom-blur.frag?raw';
+import bloomThresholdFrag from './shaders/bloom-threshold.frag?raw';
+import compositeFrag from './shaders/composite.frag?raw';
+import fullscreenVert from './shaders/fullscreen.vert?raw';
+import particlesFrag from './shaders/particles.frag?raw';
+import particlesVert from './shaders/particles.vert?raw';
+import sceneBgFrag from './shaders/scene-bg.frag?raw';
+import shipFrag from './shaders/ship.frag?raw';
+import shipVert from './shaders/ship.vert?raw';
+import { loadSilhouetteTextures, type SilhouetteTextures } from './textures';
+import { TUNING } from './tuning';
+
+export type ClimateIndex = 0 | 1 | 2 | 3;
+
+export interface EngineTelemetry {
+  readonly gridW: number;
+  readonly gridH: number;
+  readonly cellSize: number;
+  readonly isHDR: boolean;
+  readonly fps: number;
+  readonly seaName: string;
+  readonly pitchDeg: number;
+  readonly windKt: number;
+  readonly particles: number;
+  readonly climateIndex: ClimateIndex;
+  readonly secondaryClimateIndex: ClimateIndex;
+  readonly climateBlend: number;
+  readonly motionEnabled: boolean;
+  readonly reducedMotion: boolean;
+  readonly contextLost: boolean;
+}
+
+export interface EngineOptions {
+  readonly initialClimate?: ClimateIndex;
+  readonly onLoadProgress?: (progress: number) => void;
+  readonly onError?: (message: string) => void;
+}
+
+interface SceneBgUniforms {
+  readonly program: WebGLProgram;
+  readonly uTime: WebGLUniformLocation | null;
+  readonly uAspect: WebGLUniformLocation | null;
+  readonly uPointer: WebGLUniformLocation | null;
+  readonly uHorizonY: WebGLUniformLocation | null;
+  readonly uSkyTop: WebGLUniformLocation | null;
+  readonly uSkyMid: WebGLUniformLocation | null;
+  readonly uSkyHorizon: WebGLUniformLocation | null;
+  readonly uWaterFar: WebGLUniformLocation | null;
+  readonly uWaterNear: WebGLUniformLocation | null;
+  readonly uIslandShadowA: WebGLUniformLocation | null;
+  readonly uIslandMidA: WebGLUniformLocation | null;
+  readonly uIslandHighlightA: WebGLUniformLocation | null;
+  readonly uCliffLanternsA: WebGLUniformLocation | null;
+  readonly uLanternIntensityA: WebGLUniformLocation | null;
+  readonly uIslandShadowB: WebGLUniformLocation | null;
+  readonly uIslandMidB: WebGLUniformLocation | null;
+  readonly uIslandHighlightB: WebGLUniformLocation | null;
+  readonly uCliffLanternsB: WebGLUniformLocation | null;
+  readonly uLanternIntensityB: WebGLUniformLocation | null;
+  readonly uSunColor: WebGLUniformLocation | null;
+  readonly uSunPos: WebGLUniformLocation | null;
+  readonly uBeamIntensity: WebGLUniformLocation | null;
+  readonly uStarIntensity: WebGLUniformLocation | null;
+  readonly uIslandTexA: WebGLUniformLocation | null;
+  readonly uIslandTexB: WebGLUniformLocation | null;
+  readonly uIslandAspectA: WebGLUniformLocation | null;
+  readonly uIslandAspectB: WebGLUniformLocation | null;
+  readonly uIslandPanA: WebGLUniformLocation | null;
+  readonly uIslandPanB: WebGLUniformLocation | null;
+  readonly uClimateBlend: WebGLUniformLocation | null;
+}
+
+interface ShipUniforms {
+  readonly program: WebGLProgram;
+  readonly uTime: WebGLUniformLocation | null;
+  readonly uAspect: WebGLUniformLocation | null;
+  readonly uPointer: WebGLUniformLocation | null;
+  readonly uShipAspect: WebGLUniformLocation | null;
+  readonly uBaseUvY: WebGLUniformLocation | null;
+  readonly uShipWaterlineY: WebGLUniformLocation | null;
+  readonly uShipX: WebGLUniformLocation | null;
+  readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uIsReflection: WebGLUniformLocation | null;
+  readonly uShipTex: WebGLUniformLocation | null;
+  readonly uWaterNear: WebGLUniformLocation | null;
+  readonly uSailTint: WebGLUniformLocation | null;
+  readonly uSunColor: WebGLUniformLocation | null;
+  readonly uSunPos: WebGLUniformLocation | null;
+  readonly uLanternIntensity: WebGLUniformLocation | null;
+}
+
+interface ParticlesUniforms {
+  readonly program: WebGLProgram;
+  readonly uTime: WebGLUniformLocation | null;
+  readonly uStarIntensity: WebGLUniformLocation | null;
+  readonly uParticleColor: WebGLUniformLocation | null;
+}
+
+interface BloomThresholdUniforms {
+  readonly program: WebGLProgram;
+  readonly uSceneTex: WebGLUniformLocation | null;
+  readonly uThreshold: WebGLUniformLocation | null;
+}
+
+interface BloomBlurUniforms {
+  readonly program: WebGLProgram;
+  readonly uSourceTex: WebGLUniformLocation | null;
+  readonly uDirection: WebGLUniformLocation | null;
+}
+
+interface CompositeUniforms {
+  readonly program: WebGLProgram;
+  readonly uSceneTex: WebGLUniformLocation | null;
+  readonly uBloomHalfTex: WebGLUniformLocation | null;
+  readonly uBloomQuarterTex: WebGLUniformLocation | null;
+  readonly uGridSize: WebGLUniformLocation | null;
+  readonly uDotMinRadius: WebGLUniformLocation | null;
+  readonly uDotMaxRadius: WebGLUniformLocation | null;
+  readonly uDotEdgeSoftness: WebGLUniformLocation | null;
+  readonly uGapFloor: WebGLUniformLocation | null;
+  readonly uDotPeak: WebGLUniformLocation | null;
+  readonly uBloomIntensity: WebGLUniformLocation | null;
+  readonly uSaturationBoost: WebGLUniformLocation | null;
+  readonly uVignetteStrength: WebGLUniformLocation | null;
+  readonly uIsDesktop: WebGLUniformLocation | null;
+}
+
+interface GpuResources {
+  readonly fbo: FboManager;
+  readonly textures: SilhouetteTextures;
+  readonly emptyVao: WebGLVertexArrayObject;
+  readonly particleVao: WebGLVertexArrayObject;
+  readonly particleVbo: WebGLBuffer;
+  readonly sceneBg: SceneBgUniforms;
+  readonly ship: ShipUniforms;
+  readonly particles: ParticlesUniforms;
+  readonly bloomThreshold: BloomThresholdUniforms;
+  readonly bloomBlur: BloomBlurUniforms;
+  readonly composite: CompositeUniforms;
+}
+
+const STATIC_REDUCED_TIME = 4.2;
+const RAD_TO_DEG = 180 / Math.PI;
+
+function compileShader(
+  gl: WebGL2RenderingContext,
+  type: number,
+  source: string,
+  label: string,
+): WebGLShader {
+  const shader = gl.createShader(type);
+  if (!shader) {
+    throw new Error(`Failed to create WebGL2 shader (${label}).`);
+  }
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+
+  const info = gl.getShaderInfoLog(shader)?.trim();
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    throw new Error(`Shader compile error (${label}): ${info || 'Unknown error'}`);
+  }
+  if (info) {
+    console.warn(`Shader compile log (${label}): ${info}`);
+  }
+  return shader;
+}
+
+function linkProgram(
+  gl: WebGL2RenderingContext,
+  vertSource: string,
+  fragSource: string,
+  label: string,
+): WebGLProgram {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vertSource, `${label}.vert`);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fragSource, `${label}.frag`);
+  const program = gl.createProgram();
+  if (!program) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    throw new Error(`Failed to create WebGL2 program (${label}).`);
+  }
+
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+
+  const info = gl.getProgramInfoLog(program)?.trim();
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    throw new Error(`Program link error (${label}): ${info || 'Unknown error'}`);
+  }
+  if (info) {
+    console.warn(`Program link log (${label}): ${info}`);
+  }
+  return program;
+}
+
+function createParticleBuffer(gl: WebGL2RenderingContext): {
+  vao: WebGLVertexArrayObject;
+  vbo: WebGLBuffer;
+} {
+  const count = TUNING.particleCount;
+  const data = new Float32Array(count * 4);
+
+  for (let i = 0; i < count; i++) {
+    const base = i * 4;
+    data[base] = (i * 0.61803398875 + 0.13) % 1.0;
+    data[base + 1] = (i * 0.38196601125 + 0.27) % 1.0;
+    data[base + 2] = (i * 0.75487766625) % 1.0;
+    data[base + 3] = 0.65 + ((i * 0.56984029099) % 1.0) * 0.85;
+  }
+
+  const vao = gl.createVertexArray();
+  const vbo = gl.createBuffer();
+  if (!vao || !vbo) {
+    if (vao) gl.deleteVertexArray(vao);
+    if (vbo) gl.deleteBuffer(vbo);
+    throw new Error('Failed to create particle VAO/VBO.');
+  }
+
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+
+  const stride = 4 * 4;
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, stride, 2 * 4);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 3 * 4);
+
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  return { vao, vbo };
+}
+
+function buildPrograms(gl: WebGL2RenderingContext) {
+  const sceneBgProgram = linkProgram(gl, fullscreenVert, sceneBgFrag, 'scene-bg');
+  const shipProgram = linkProgram(gl, shipVert, shipFrag, 'ship');
+  const particlesProgram = linkProgram(gl, particlesVert, particlesFrag, 'particles');
+  const bloomThresholdProgram = linkProgram(
+    gl,
+    fullscreenVert,
+    bloomThresholdFrag,
+    'bloom-threshold',
+  );
+  const bloomBlurProgram = linkProgram(gl, fullscreenVert, bloomBlurFrag, 'bloom-blur');
+  const compositeProgram = linkProgram(gl, fullscreenVert, compositeFrag, 'composite');
+
+  const sceneBg: SceneBgUniforms = {
+    program: sceneBgProgram,
+    uTime: gl.getUniformLocation(sceneBgProgram, 'uTime'),
+    uAspect: gl.getUniformLocation(sceneBgProgram, 'uAspect'),
+    uPointer: gl.getUniformLocation(sceneBgProgram, 'uPointer'),
+    uHorizonY: gl.getUniformLocation(sceneBgProgram, 'uHorizonY'),
+    uSkyTop: gl.getUniformLocation(sceneBgProgram, 'uSkyTop'),
+    uSkyMid: gl.getUniformLocation(sceneBgProgram, 'uSkyMid'),
+    uSkyHorizon: gl.getUniformLocation(sceneBgProgram, 'uSkyHorizon'),
+    uWaterFar: gl.getUniformLocation(sceneBgProgram, 'uWaterFar'),
+    uWaterNear: gl.getUniformLocation(sceneBgProgram, 'uWaterNear'),
+    uIslandShadowA: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowA'),
+    uIslandMidA: gl.getUniformLocation(sceneBgProgram, 'uIslandMidA'),
+    uIslandHighlightA: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightA'),
+    uCliffLanternsA: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsA'),
+    uLanternIntensityA: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityA'),
+    uIslandShadowB: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowB'),
+    uIslandMidB: gl.getUniformLocation(sceneBgProgram, 'uIslandMidB'),
+    uIslandHighlightB: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightB'),
+    uCliffLanternsB: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsB'),
+    uLanternIntensityB: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityB'),
+    uSunColor: gl.getUniformLocation(sceneBgProgram, 'uSunColor'),
+    uSunPos: gl.getUniformLocation(sceneBgProgram, 'uSunPos'),
+    uBeamIntensity: gl.getUniformLocation(sceneBgProgram, 'uBeamIntensity'),
+    uStarIntensity: gl.getUniformLocation(sceneBgProgram, 'uStarIntensity'),
+    uIslandTexA: gl.getUniformLocation(sceneBgProgram, 'uIslandTexA'),
+    uIslandTexB: gl.getUniformLocation(sceneBgProgram, 'uIslandTexB'),
+    uIslandAspectA: gl.getUniformLocation(sceneBgProgram, 'uIslandAspectA'),
+    uIslandAspectB: gl.getUniformLocation(sceneBgProgram, 'uIslandAspectB'),
+    uIslandPanA: gl.getUniformLocation(sceneBgProgram, 'uIslandPanA'),
+    uIslandPanB: gl.getUniformLocation(sceneBgProgram, 'uIslandPanB'),
+    uClimateBlend: gl.getUniformLocation(sceneBgProgram, 'uClimateBlend'),
+  };
+
+  const ship: ShipUniforms = {
+    program: shipProgram,
+    uTime: gl.getUniformLocation(shipProgram, 'uTime'),
+    uAspect: gl.getUniformLocation(shipProgram, 'uAspect'),
+    uPointer: gl.getUniformLocation(shipProgram, 'uPointer'),
+    uShipAspect: gl.getUniformLocation(shipProgram, 'uShipAspect'),
+    uBaseUvY: gl.getUniformLocation(shipProgram, 'uBaseUvY'),
+    uShipWaterlineY: gl.getUniformLocation(shipProgram, 'uShipWaterlineY'),
+    uShipX: gl.getUniformLocation(shipProgram, 'uShipX'),
+    uIsDesktop: gl.getUniformLocation(shipProgram, 'uIsDesktop'),
+    uIsReflection: gl.getUniformLocation(shipProgram, 'uIsReflection'),
+    uShipTex: gl.getUniformLocation(shipProgram, 'uShipTex'),
+    uWaterNear: gl.getUniformLocation(shipProgram, 'uWaterNear'),
+    uSailTint: gl.getUniformLocation(shipProgram, 'uSailTint'),
+    uSunColor: gl.getUniformLocation(shipProgram, 'uSunColor'),
+    uSunPos: gl.getUniformLocation(shipProgram, 'uSunPos'),
+    uLanternIntensity: gl.getUniformLocation(shipProgram, 'uLanternIntensity'),
+  };
+
+  const particles: ParticlesUniforms = {
+    program: particlesProgram,
+    uTime: gl.getUniformLocation(particlesProgram, 'uTime'),
+    uStarIntensity: gl.getUniformLocation(particlesProgram, 'uStarIntensity'),
+    uParticleColor: gl.getUniformLocation(particlesProgram, 'uParticleColor'),
+  };
+
+  const bloomThreshold: BloomThresholdUniforms = {
+    program: bloomThresholdProgram,
+    uSceneTex: gl.getUniformLocation(bloomThresholdProgram, 'uSceneTex'),
+    uThreshold: gl.getUniformLocation(bloomThresholdProgram, 'uThreshold'),
+  };
+
+  const bloomBlur: BloomBlurUniforms = {
+    program: bloomBlurProgram,
+    uSourceTex: gl.getUniformLocation(bloomBlurProgram, 'uSourceTex'),
+    uDirection: gl.getUniformLocation(bloomBlurProgram, 'uDirection'),
+  };
+
+  const composite: CompositeUniforms = {
+    program: compositeProgram,
+    uSceneTex: gl.getUniformLocation(compositeProgram, 'uSceneTex'),
+    uBloomHalfTex: gl.getUniformLocation(compositeProgram, 'uBloomHalfTex'),
+    uBloomQuarterTex: gl.getUniformLocation(compositeProgram, 'uBloomQuarterTex'),
+    uGridSize: gl.getUniformLocation(compositeProgram, 'uGridSize'),
+    uDotMinRadius: gl.getUniformLocation(compositeProgram, 'uDotMinRadius'),
+    uDotMaxRadius: gl.getUniformLocation(compositeProgram, 'uDotMaxRadius'),
+    uDotEdgeSoftness: gl.getUniformLocation(compositeProgram, 'uDotEdgeSoftness'),
+    uGapFloor: gl.getUniformLocation(compositeProgram, 'uGapFloor'),
+    uDotPeak: gl.getUniformLocation(compositeProgram, 'uDotPeak'),
+    uBloomIntensity: gl.getUniformLocation(compositeProgram, 'uBloomIntensity'),
+    uSaturationBoost: gl.getUniformLocation(compositeProgram, 'uSaturationBoost'),
+    uVignetteStrength: gl.getUniformLocation(compositeProgram, 'uVignetteStrength'),
+    uIsDesktop: gl.getUniformLocation(compositeProgram, 'uIsDesktop'),
+  };
+
+  return { sceneBg, ship, particles, bloomThreshold, bloomBlur, composite };
+}
+
+export class DotMatrixEngine {
+  private readonly gl: WebGL2RenderingContext;
+  private gpu: GpuResources | null = null;
+  private disposed = false;
+  private contextLost = false;
+
+  private climateA: ClimateIndex;
+  private climateB: ClimateIndex;
+  private climateBlend = 0;
+  private readonly activeClimate: MutableClimateState = createMutableClimateState();
+
+  private targetPointerX = 0;
+  private targetPointerY = 0;
+  private readonly pointerVec = new Float32Array([0, 0]);
+  private readonly gridSizeVec = new Float32Array(2);
+  private readonly blurDirVec = new Float32Array(2);
+
+  private cssW = 1;
+  private cssH = 1;
+  private dpr = 1;
+
+  private reducedMotionQuery: MediaQueryList;
+  private reducedMotion: boolean;
+  private motionEnabled: boolean;
+
+  private rafId: number | null = null;
+  private lastFrameTs = 0;
+  private simTime = 0;
+  private fps = 60;
+  private fpsAccumTime = 0;
+  private fpsAccumFrames = 0;
+
+  private constructor(
+    private readonly canvas: HTMLCanvasElement,
+    gl: WebGL2RenderingContext,
+    private readonly options: EngineOptions,
+  ) {
+    this.gl = gl;
+    this.climateA = options.initialClimate ?? 0;
+    this.climateB = this.climateA;
+    interpolateClimate(CLIMATES[this.climateA], CLIMATES[this.climateB], 0, this.activeClimate);
+
+    this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.reducedMotion = this.reducedMotionQuery.matches;
+    this.motionEnabled = !this.reducedMotion;
+
+    window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.reducedMotionQuery.addEventListener('change', this.handleReducedMotionChange);
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+  }
+
+  static async create(
+    canvas: HTMLCanvasElement,
+    options: EngineOptions = {},
+  ): Promise<DotMatrixEngine> {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
+
+    if (!gl) {
+      throw new Error('WebGL2 is unavailable in this browser.');
+    }
+
+    const engine = new DotMatrixEngine(canvas, gl, options);
+    await engine.initGpuResources();
+    engine.syncViewportSize();
+    engine.renderFrame(engine.motionEnabled ? engine.simTime : STATIC_REDUCED_TIME);
+    if (engine.motionEnabled && !document.hidden) {
+      engine.startLoop();
+    }
+    return engine;
+  }
+
+  private async initGpuResources(): Promise<void> {
+    const gl = this.gl;
+    this.cssW = Math.max(1, window.innerWidth);
+    this.cssH = Math.max(1, window.innerHeight);
+
+    const textures = await loadSilhouetteTextures(gl, this.options.onLoadProgress);
+    if (this.disposed) {
+      textures.dispose();
+      return;
+    }
+
+    const fbo = new FboManager(gl, this.cssW, this.cssH);
+    const emptyVao = gl.createVertexArray();
+    if (!emptyVao) {
+      fbo.dispose();
+      textures.dispose();
+      throw new Error('Failed to create empty VAO.');
+    }
+
+    const { vao: particleVao, vbo: particleVbo } = createParticleBuffer(gl);
+    const programs = buildPrograms(gl);
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SCISSOR_TEST);
+
+    this.gpu = {
+      fbo,
+      textures,
+      emptyVao,
+      particleVao,
+      particleVbo,
+      ...programs,
+    };
+  }
+
+  private disposeGpuResources(): void {
+    if (!this.gpu) {
+      return;
+    }
+    const gl = this.gl;
+    const g = this.gpu;
+    this.gpu = null;
+
+    g.fbo.dispose();
+    g.textures.dispose();
+    gl.deleteVertexArray(g.emptyVao);
+    gl.deleteVertexArray(g.particleVao);
+    gl.deleteBuffer(g.particleVbo);
+    gl.deleteProgram(g.sceneBg.program);
+    gl.deleteProgram(g.ship.program);
+    gl.deleteProgram(g.particles.program);
+    gl.deleteProgram(g.bloomThreshold.program);
+    gl.deleteProgram(g.bloomBlur.program);
+    gl.deleteProgram(g.composite.program);
+  }
+
+  setClimateState(
+    primaryIndex: ClimateIndex,
+    secondaryIndex: ClimateIndex = primaryIndex,
+    blend = 0,
+  ): void {
+    const clamped = Math.min(1, Math.max(0, blend));
+    if (
+      this.climateA === primaryIndex &&
+      this.climateB === secondaryIndex &&
+      Math.abs(this.climateBlend - clamped) < 0.0001
+    ) {
+      return;
+    }
+    this.climateA = primaryIndex;
+    this.climateB = secondaryIndex;
+    this.climateBlend = clamped;
+    interpolateClimate(
+      CLIMATES[this.climateA],
+      CLIMATES[this.climateB],
+      this.climateBlend,
+      this.activeClimate,
+    );
+
+    if (!this.motionEnabled) {
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  }
+
+  /**
+   * Expects normalized pointer offsets in [-1, 1] relative to viewport center.
+   */
+  setPointer(nx: number, ny: number): void {
+    this.targetPointerX = Math.min(1, Math.max(-1, nx));
+    this.targetPointerY = Math.min(1, Math.max(-1, ny));
+    if (!this.motionEnabled) {
+      this.pointerVec[0] = this.targetPointerX;
+      this.pointerVec[1] = this.targetPointerY;
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  }
+
+  setMotionEnabled(enabled: boolean): void {
+    this.motionEnabled = enabled;
+    if (enabled) {
+      if (!document.hidden && !this.contextLost) {
+        this.startLoop();
+      }
+    } else {
+      this.stopLoop();
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  }
+
+  getTelemetry(): EngineTelemetry {
+    const metrics = this.gpu?.fbo.gridMetrics;
+    const dominantIndex = this.climateBlend >= 0.5 ? this.climateB : this.climateA;
+    const timeSec = this.motionEnabled ? this.simTime : STATIC_REDUCED_TIME;
+    const pitchDeg = Math.sin(timeSec * 1.15 + 0.6) * 0.036 * RAD_TO_DEG;
+    const windKt =
+      7.2 +
+      this.activeClimate.beamIntensity * 1.4 +
+      Math.sin(timeSec * 0.37) * 0.8;
+
+    return {
+      gridW: metrics?.gridW ?? 0,
+      gridH: metrics?.gridH ?? 0,
+      cellSize: metrics?.cellSize ?? TUNING.desktopCellSize,
+      isHDR: this.gpu?.fbo.isHDR ?? false,
+      fps: this.motionEnabled ? Math.round(this.fps) : 0,
+      seaName: CLIMATES[dominantIndex].id,
+      pitchDeg,
+      windKt,
+      particles: TUNING.particleCount,
+      climateIndex: this.climateA,
+      secondaryClimateIndex: this.climateB,
+      climateBlend: this.climateBlend,
+      motionEnabled: this.motionEnabled,
+      reducedMotion: this.reducedMotion,
+      contextLost: this.contextLost,
+    };
+  }
+
+  private syncViewportSize(): void {
+    this.cssW = Math.max(1, window.innerWidth);
+    this.cssH = Math.max(1, window.innerHeight);
+    this.dpr = Math.min(window.devicePixelRatio || 1, TUNING.maxDpr);
+
+    const backingW = Math.max(1, Math.round(this.cssW * this.dpr));
+    const backingH = Math.max(1, Math.round(this.cssH * this.dpr));
+    if (this.canvas.width !== backingW || this.canvas.height !== backingH) {
+      this.canvas.width = backingW;
+      this.canvas.height = backingH;
+    }
+
+    this.gpu?.fbo.resize(this.cssW, this.cssH);
+  }
+
+  private startLoop(): void {
+    if (this.rafId !== null || this.disposed || this.contextLost || !this.motionEnabled) {
+      return;
+    }
+    this.lastFrameTs = performance.now();
+    this.rafId = requestAnimationFrame(this.tick);
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private readonly tick = (now: number): void => {
+    this.rafId = null;
+    if (this.disposed || this.contextLost || !this.motionEnabled || document.hidden) {
+      return;
+    }
+
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastFrameTs) * 0.001));
+    this.lastFrameTs = now;
+    this.simTime += dt;
+
+    this.fpsAccumTime += dt;
+    this.fpsAccumFrames += 1;
+    if (this.fpsAccumTime >= 0.5) {
+      this.fps = this.fpsAccumFrames / this.fpsAccumTime;
+      this.fpsAccumTime = 0;
+      this.fpsAccumFrames = 0;
+    }
+
+    const pointerLerp = 1 - Math.exp(-dt * 7.5);
+    this.pointerVec[0] += (this.targetPointerX - this.pointerVec[0]) * pointerLerp;
+    this.pointerVec[1] += (this.targetPointerY - this.pointerVec[1]) * pointerLerp;
+
+    this.renderFrame(this.simTime);
+    this.rafId = requestAnimationFrame(this.tick);
+  };
+
+  private renderFrame(timeSec: number): void {
+    const g = this.gpu;
+    if (!g || this.contextLost || this.disposed) {
+      return;
+    }
+
+    const gl = this.gl;
+    const m = g.fbo.gridMetrics;
+    const aspect = this.cssW / this.cssH;
+    const isDesktop = this.cssW >= 1024 ? 1.0 : 0.0;
+    const c = this.activeClimate;
+    const presetA = CLIMATES[this.climateA];
+    const presetB = CLIMATES[this.climateB];
+    const islandA = g.textures.islands[this.climateA];
+    const islandB = g.textures.islands[this.climateB];
+
+    // Island A pans left (0 -> -1.15); Island B pans in from right (1.15 -> 0)
+    const panA = -1.15 * this.climateBlend;
+    const panB = 1.15 * (1.0 - this.climateBlend);
+
+    // Pass 1A: Sky, Sunbeams, Panning Painted Islands & Sparkling Ocean -> sceneFbo
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.scene.fbo);
+    gl.viewport(0, 0, m.gridW, m.gridH);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(g.emptyVao);
+
+    const bg = g.sceneBg;
+    gl.useProgram(bg.program);
+    gl.uniform1f(bg.uTime, timeSec);
+    gl.uniform1f(bg.uAspect, aspect);
+    gl.uniform2fv(bg.uPointer, this.pointerVec);
+    gl.uniform1f(bg.uHorizonY, TUNING.horizonY);
+
+    gl.uniform3fv(bg.uSkyTop, c.skyTop);
+    gl.uniform3fv(bg.uSkyMid, c.skyMid);
+    gl.uniform3fv(bg.uSkyHorizon, c.skyHorizon);
+    gl.uniform3fv(bg.uWaterFar, c.waterFar);
+    gl.uniform3fv(bg.uWaterNear, c.waterNear);
+
+    gl.uniform3fv(bg.uIslandShadowA, presetA.islandShadow);
+    gl.uniform3fv(bg.uIslandMidA, presetA.islandMid);
+    gl.uniform3fv(bg.uIslandHighlightA, presetA.islandHighlight);
+    gl.uniform1f(bg.uCliffLanternsA, presetA.cliffLanterns);
+    gl.uniform1f(bg.uLanternIntensityA, presetA.lanternIntensity);
+
+    gl.uniform3fv(bg.uIslandShadowB, presetB.islandShadow);
+    gl.uniform3fv(bg.uIslandMidB, presetB.islandMid);
+    gl.uniform3fv(bg.uIslandHighlightB, presetB.islandHighlight);
+    gl.uniform1f(bg.uCliffLanternsB, presetB.cliffLanterns);
+    gl.uniform1f(bg.uLanternIntensityB, presetB.lanternIntensity);
+
+    gl.uniform3fv(bg.uSunColor, c.sunColor);
+    gl.uniform2fv(bg.uSunPos, c.sunPos);
+    gl.uniform1f(bg.uBeamIntensity, c.beamIntensity);
+    gl.uniform1f(bg.uStarIntensity, c.starIntensity);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, islandA.texture);
+    gl.uniform1i(bg.uIslandTexA, 0);
+    gl.uniform1f(bg.uIslandAspectA, islandA.aspect);
+    gl.uniform1f(bg.uIslandPanA, panA);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, islandB.texture);
+    gl.uniform1i(bg.uIslandTexB, 1);
+    gl.uniform1f(bg.uIslandAspectB, islandB.aspect);
+    gl.uniform1f(bg.uIslandPanB, panB);
+    gl.uniform1f(bg.uClimateBlend, this.climateBlend);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass 1B.1: Ship Waterline Reflection & Color-Lit Ship -> sceneFbo
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    const sh = g.ship;
+    const shipTex = g.textures.ship;
+    gl.useProgram(sh.program);
+    gl.uniform1f(sh.uTime, timeSec);
+    gl.uniform1f(sh.uAspect, aspect);
+    gl.uniform2fv(sh.uPointer, this.pointerVec);
+    gl.uniform1f(sh.uShipAspect, shipTex.aspect);
+    gl.uniform1f(sh.uBaseUvY, shipTex.baseUvY);
+    gl.uniform1f(sh.uShipWaterlineY, TUNING.shipWaterlineY);
+    gl.uniform1f(sh.uShipX, isDesktop > 0.5 ? TUNING.shipDesktopX : TUNING.shipMobileX);
+    gl.uniform1f(sh.uIsDesktop, isDesktop);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shipTex.texture);
+    gl.uniform1i(sh.uShipTex, 0);
+
+    gl.uniform3fv(sh.uWaterNear, c.waterNear);
+    gl.uniform3fv(sh.uSailTint, c.sailTint);
+    gl.uniform3fv(sh.uSunColor, c.sunColor);
+    gl.uniform2fv(sh.uSunPos, c.sunPos);
+    gl.uniform1f(sh.uLanternIntensity, c.lanternIntensity);
+
+    gl.uniform1f(sh.uIsReflection, 1.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.uniform1f(sh.uIsReflection, 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // Pass 1B.2: Vibrant Weather Particles (additive) -> sceneFbo
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.bindVertexArray(g.particleVao);
+    const pt = g.particles;
+    gl.useProgram(pt.program);
+    gl.uniform1f(pt.uTime, timeSec);
+    gl.uniform1f(pt.uStarIntensity, c.starIntensity);
+    gl.uniform3fv(pt.uParticleColor, c.particleColor);
+    gl.drawArrays(gl.POINTS, 0, TUNING.particleCount);
+
+    // Pass 2: 2-Level Separable Bloom
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(g.emptyVao);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomHalfA.fbo);
+    gl.viewport(0, 0, m.bloomHalfW, m.bloomHalfH);
+    gl.useProgram(g.bloomThreshold.program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.scene.texture);
+    gl.uniform1i(g.bloomThreshold.uSceneTex, 0);
+    gl.uniform1f(
+      g.bloomThreshold.uThreshold,
+      g.fbo.isHDR ? TUNING.bloomThresholdHDR : TUNING.bloomThresholdLDR,
+    );
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(g.bloomBlur.program);
+    gl.uniform1i(g.bloomBlur.uSourceTex, 0);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomHalfB.fbo);
+    gl.viewport(0, 0, m.bloomHalfW, m.bloomHalfH);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomHalfA.texture);
+    this.blurDirVec[0] = 1 / m.bloomHalfW;
+    this.blurDirVec[1] = 0;
+    gl.uniform2fv(g.bloomBlur.uDirection, this.blurDirVec);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomHalfA.fbo);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomHalfB.texture);
+    this.blurDirVec[0] = 0;
+    this.blurDirVec[1] = 1 / m.bloomHalfH;
+    gl.uniform2fv(g.bloomBlur.uDirection, this.blurDirVec);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomQuarterB.fbo);
+    gl.viewport(0, 0, m.bloomQuarterW, m.bloomQuarterH);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomHalfA.texture);
+    this.blurDirVec[0] = 1 / m.bloomHalfW;
+    this.blurDirVec[1] = 0;
+    gl.uniform2fv(g.bloomBlur.uDirection, this.blurDirVec);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomQuarterA.fbo);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomQuarterB.texture);
+    this.blurDirVec[0] = 0;
+    this.blurDirVec[1] = 1 / m.bloomQuarterH;
+    gl.uniform2fv(g.bloomBlur.uDirection, this.blurDirVec);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass 3: Luminous Glowing Dot-Matrix Composite -> Backbuffer
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+
+    const cp = g.composite;
+    gl.useProgram(cp.program);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.scene.texture);
+    gl.uniform1i(cp.uSceneTex, 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomHalfA.texture);
+    gl.uniform1i(cp.uBloomHalfTex, 1);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomQuarterA.texture);
+    gl.uniform1i(cp.uBloomQuarterTex, 2);
+
+    this.gridSizeVec[0] = m.gridW;
+    this.gridSizeVec[1] = m.gridH;
+    gl.uniform2fv(cp.uGridSize, this.gridSizeVec);
+    gl.uniform1f(cp.uDotMinRadius, TUNING.dotMinRadius);
+    gl.uniform1f(cp.uDotMaxRadius, TUNING.dotMaxRadius);
+    gl.uniform1f(cp.uDotEdgeSoftness, TUNING.dotEdgeSoftness);
+    gl.uniform1f(cp.uGapFloor, TUNING.gapFloor);
+    gl.uniform1f(cp.uDotPeak, TUNING.dotPeak);
+    gl.uniform1f(cp.uBloomIntensity, TUNING.bloomIntensity);
+    gl.uniform1f(cp.uSaturationBoost, TUNING.saturationBoost);
+    gl.uniform1f(cp.uVignetteStrength, TUNING.vignetteStrength);
+    gl.uniform1f(cp.uIsDesktop, isDesktop);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+  }
+
+  private readonly handleResize = (): void => {
+    if (this.disposed || this.contextLost) {
+      return;
+    }
+    this.syncViewportSize();
+    if (!this.motionEnabled) {
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.stopLoop();
+    } else if (this.motionEnabled && !this.contextLost) {
+      this.startLoop();
+    }
+  };
+
+  private readonly handleReducedMotionChange = (event: MediaQueryListEvent): void => {
+    this.reducedMotion = event.matches;
+    this.setMotionEnabled(!event.matches);
+  };
+
+  private readonly handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.contextLost = true;
+    this.stopLoop();
+  };
+
+  private readonly handleContextRestored = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.contextLost = false;
+    this.disposeGpuResources();
+    void this.initGpuResources()
+      .then(() => {
+        if (this.disposed) return;
+        this.syncViewportSize();
+        this.renderFrame(this.motionEnabled ? this.simTime : STATIC_REDUCED_TIME);
+        if (this.motionEnabled && !document.hidden) {
+          this.startLoop();
+        }
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        this.options.onError?.(message);
+      });
+  };
+
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.stopLoop();
+
+    window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.reducedMotionQuery.removeEventListener('change', this.handleReducedMotionChange);
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+
+    this.disposeGpuResources();
+  }
+}

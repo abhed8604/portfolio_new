@@ -1,22 +1,214 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root,
+html[data-chapter="0"] {
+  --accent: #4ade80;
+  --accent-warm: #fbbf24;
+}
+
+html[data-chapter="1"] {
+  --accent: #fb7185;
+  --accent-warm: #fb923c;
+}
+
+html[data-chapter="2"] {
+  --accent: #38bdf8;
+  --accent-warm: #f59e0b;
+}
+
+html[data-chapter="3"] {
+  --accent: #2dd4bf;
+  --accent-warm: #fbbf24;
+}
+
 @layer base {
   html {
     color-scheme: dark;
-    background-color: #090d15;
-    color: #e6edf7;
+    background-color: #080d16;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    scroll-padding-top: 84px;
+    overflow-x: clip;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
     margin: 0;
     min-block-size: 100dvb;
-    background-color: #090d15;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #080d16;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   canvas,
   img {
     display: block;
   }
+
+  :where(a:any-link, button, input, textarea):focus-visible {
+    outline: 2px solid #f5b056;
+    outline-offset: 2px;
+  }
+}
+
+/* Graceful WebGL2 fallback: deep slate-teal gradient layered with a pure CSS dot-matrix grid */
+body.webgl-fallback::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--accent) 18%, transparent) 1.5px, transparent 1.5px),
+    linear-gradient(165deg, #07131f 0%, #0b2432 45%, #113540 78%, #152232 100%);
+  background-size: 6px 6px, 100% 100%;
+}
+
+.mobile-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 10, 18, 0.78) 0%,
+    rgba(6, 10, 18, 0.62) 45%,
+    rgba(6, 10, 18, 0.82) 100%
+  );
+}
+
+.desktop-scrim {
+  background: linear-gradient(
+    to right,
+    rgba(6, 10, 18, 0.78) 0%,
+    rgba(6, 10, 18, 0.64) 55%,
+    rgba(6, 10, 18, 0.24) 82%,
+    rgba(6, 10, 18, 0) 100%
+  );
+}
+
+.surface-bar {
+  background: rgba(8, 13, 22, 0.88);
+  border-color: color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, 0.12));
+  transition:
+    border-color 450ms ease,
+    color 450ms ease;
+}
+
+.surface-card {
+  background: rgba(8, 13, 22, 0.88);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent-warm) 28%, rgba(255, 255, 255, 0.1)),
+    0 18px 40px -16px rgba(0, 0, 0, 0.65);
+  transition:
+    border-color 450ms ease,
+    color 450ms ease;
+}
+
+.accent-text {
+  color: var(--accent);
+  transition: color 450ms ease;
+}
+
+.accent-warm-text {
+  color: var(--accent-warm);
+  transition: color 450ms ease;
+}
+
+.accent-border {
+  border-color: color-mix(in srgb, var(--accent) 42%, rgba(255, 255, 255, 0.16));
+  transition: border-color 450ms ease;
+}
+
+.accent-warm-border {
+  border-color: var(--accent-warm);
+  transition: border-color 450ms ease;
+}
+
+.accent-cta {
+  background-color: var(--accent);
+  color: #080d16;
+  transition:
+    background-color 450ms ease,
+    color 450ms ease,
+    transform 120ms ease;
+}
+
+.accent-cta:hover {
+  background-color: color-mix(in srgb, var(--accent) 85%, #ffffff 15%);
+}
+
+.accent-dot {
+  background-color: var(--accent);
+  transition: background-color 450ms ease;
+}
+
+.accent-progress {
+  background-color: var(--accent);
+  transition: background-color 450ms ease;
+}
+
+@keyframes scroll-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .accent-progress {
+    animation: scroll-progress-fill linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+.log-pose-needle {
+  transition: transform 220ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.timeline-rail {
+  border-inline-start: 1px solid color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, 0.16));
+  transition: border-color 450ms ease;
+}
+
+.field-control {
+  background: rgba(5, 9, 16, 0.92);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.16));
+  color: #f8fafc;
+  font-size: max(1rem, 1em);
+  transition: border-color 220ms ease;
+}
+
+.field-control:is(:user-invalid, .field-invalid) {
+  border-color: #fb7185;
+}
+
+.field-error {
+  display: none;
+  color: #fda4af;
+}
+
+.field-control:is(:user-invalid, .field-invalid) + .field-error {
+  display: flex;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }

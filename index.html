@@ -1,13 +1,98 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-chapter="0">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Grand Line Portfolio — Phase 1 Asset &amp; Keying Inspection</title>
-    <link rel="stylesheet" href="/src/styles/main.css" />
+    <title>Devon Sato — Frontend &amp; Creative Engineer</title>
+    <meta
+      name="description"
+      content="Portfolio of Devon Sato, Frontend and Creative Engineer building fast interfaces, custom WebGL2/GLSL pipelines, and dependable web software."
+    />
+    <meta name="theme-color" content="#090D15" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Devon Sato — Frontend &amp; Creative Engineer" />
+    <meta
+      property="og:description"
+      content="Building fast interfaces, custom WebGL2 pipelines, and dependable web software."
+    />
+    <meta property="og:type" content="website" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Devon Sato — Frontend &amp; Creative Engineer" />
+    <meta
+      name="twitter:description"
+      content="Building fast interfaces, custom WebGL2 pipelines, and dependable web software."
+    />
+
+    <!-- Inline SVG Compass Favicon -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FBBF24' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='6' fill='%23080D16' stroke='none'/%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpolygon points='15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5' fill='%23FBBF24'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body class="bg-[#090D15] text-slate-100 antialiased">
-    <main id="app" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></main>
+  <body class="bg-[#080D16] text-slate-100 antialiased">
+    <a
+      href="#main-content"
+      class="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#080D16] px-4 py-2 text-sm font-medium text-slate-50 ring-1 ring-white/25"
+    >
+      Skip to content
+    </a>
+
+    <canvas
+      id="sea-canvas"
+      aria-hidden="true"
+      class="fixed inset-0 h-dvh w-dvw"
+    ></canvas>
+
+    <div
+      aria-hidden="true"
+      class="mobile-scrim pointer-events-none fixed inset-0 z-[1] lg:hidden"
+    ></div>
+    <div
+      aria-hidden="true"
+      class="desktop-scrim pointer-events-none fixed inset-y-0 left-0 z-[1] hidden w-[min(58vw,760px)] lg:block"
+    ></div>
+    <div
+      id="startup-veil"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 z-[5] bg-[#080D16] opacity-100 transition-opacity duration-300"
+    ></div>
+
+    <div id="portfolio-root"></div>
+
+    <noscript>
+      <div
+        style="max-width: 640px; margin: 4rem auto; padding: 1.5rem; border-radius: 1rem; background: rgba(8, 13, 22, 0.94); border: 1px solid rgba(74, 222, 128, 0.35); color: #f1f5f9; font-family: system-ui, sans-serif; line-height: 1.6;"
+      >
+        <p style="margin: 0 0 0.5rem; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: #fbbf24;">
+          Devon Sato — Frontend &amp; Creative Engineer
+        </p>
+        <h1 style="margin: 0 0 0.75rem; font-size: 1.75rem; line-height: 1.2;">
+          Building fast interfaces, custom WebGL pipelines, and dependable web software.
+        </h1>
+        <p style="margin: 0 0 1rem; color: #cbd5e1;">
+          JavaScript is disabled in your browser. The interactive WebGL2 dot-matrix ocean backdrop and live chapter navigation require JavaScript, but you can reach me directly below.
+        </p>
+        <p style="margin: 0; font-size: 0.9rem; color: #e2e8f0;">
+          Email: <a href="mailto:hello@example.com" style="color: #4ade80;">hello@example.com</a>
+          &nbsp;|&nbsp;
+          <a href="/resume.pdf" style="color: #fbbf24;">Resume (PDF)</a>
+          &nbsp;|&nbsp;
+          <a href="https://github.com/abhed8604" style="color: #cbd5e1;">GitHub</a>
+        </p>
+      </div>
+    </noscript>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
