@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: #090d15;
+    color: #e6edf7;
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvb;
+    background-color: #090d15;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  canvas,
+  img {
+    display: block;
+  }
+}
