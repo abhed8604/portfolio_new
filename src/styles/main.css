@@ -6,38 +6,44 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* Chronological dawn-to-night accent sequence (Overview -> Projects -> Experience -> Toolkit -> Contact) */
 :root,
 html[data-chapter="0"] {
   --accent: #73e2a7;
-  --accent-warm: #e8c88a;
-  --ink-primary: #f5f0e4;
-  --ink-secondary: #c4beb0;
-  --brass-hairline: rgba(232, 200, 138, 0.24);
-  --surface-panel: rgba(10, 15, 24, 0.78);
+  --accent-warm: #e2b96f;
+  --ink-primary: #f4f0e6;
+  --ink-secondary: #c4beb2;
+  --brass-hairline: rgba(226, 185, 111, 0.28);
+  --surface-panel: rgba(9, 13, 21, 0.90);
 }
 
 html[data-chapter="1"] {
-  --accent: #f4a4b4;
-  --accent-warm: #f2be82;
+  --accent: #7cd3f7;
+  --accent-warm: #e2b96f;
 }
 
 html[data-chapter="2"] {
-  --accent: #7cd3f7;
-  --accent-warm: #edd08c;
+  --accent: #f4a4b4;
+  --accent-warm: #e2b96f;
 }
 
 html[data-chapter="3"] {
+  --accent: #93d5ff;
+  --accent-warm: #e2b96f;
+}
+
+html[data-chapter="4"] {
   --accent: #6ce5dc;
-  --accent-warm: #ead496;
+  --accent-warm: #e2b96f;
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    background-color: #0a0f18;
+    background-color: #090d15;
     color: var(--ink-primary);
     font-family: var(--font-sans);
-    scroll-padding-top: 84px;
+    scroll-padding-top: 64px;
     overflow-x: clip;
     @media (prefers-reduced-motion: no-preference) {
       scroll-behavior: smooth;
@@ -47,7 +53,7 @@ html[data-chapter="3"] {
   body {
     margin: 0;
     min-block-size: 100dvb;
-    background-color: #0a0f18;
+    background-color: #090d15;
     color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
@@ -58,8 +64,19 @@ html[data-chapter="3"] {
     display: block;
   }
 
+  section[id] {
+    scroll-margin-top: 64px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-variant-numeric: lining-nums;
+  }
+
   :where(a:any-link, button, input, textarea):focus-visible {
-    outline: 2px solid #f5b056;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 }
@@ -77,97 +94,165 @@ body.webgl-fallback::before {
   background-size: 6px 6px, 100% 100%;
 }
 
+/* Closed Display Scale with aligned lining-nums across all headings & KPI numerals */
 .font-display {
   font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
 }
 
-.mobile-scrim {
-  background: linear-gradient(
-    to bottom,
-    rgba(7, 11, 18, 0.72) 0%,
-    rgba(7, 11, 18, 0.56) 46%,
-    rgba(7, 11, 18, 0.76) 100%
-  );
-  transition: opacity 420ms ease;
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
+.type-h1 {
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+  line-height: 1.06;
 }
 
-.desktop-scrim {
-  background: linear-gradient(
-    to right,
-    rgba(7, 11, 18, 0.58) 0%,
-    rgba(7, 11, 18, 0.42) 48%,
-    rgba(7, 11, 18, 0.12) 78%,
-    rgba(7, 11, 18, 0) 100%
-  );
-  transition: opacity 420ms ease;
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
+.type-h2 {
+  font-size: clamp(1.7rem, 2.8vw, 2.3rem);
+  line-height: 1.1;
 }
 
+.type-card-title {
+  font-size: clamp(1.25rem, 1.5vw, 1.375rem);
+  line-height: 1.24;
+}
+
+/* Whisper-quiet top chrome: soft wide feather fade, auto-hide on downward scroll */
 .atlas-header {
   background: linear-gradient(
     to bottom,
-    rgba(7, 11, 18, 0.62) 0%,
+    rgba(7, 11, 18, 0.58) 0%,
+    rgba(7, 11, 18, 0.24) 56%,
     rgba(7, 11, 18, 0) 100%
   );
+  transition: opacity 280ms ease;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.atlas-header-content {
+  transition:
+    opacity 280ms ease,
+    transform 280ms ease;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+html.header-hidden .atlas-header {
+  opacity: 0;
+}
+
+html.header-hidden .atlas-header-content {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+.dock-bottom-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(7, 11, 18, 0.84) 0%,
+    rgba(7, 11, 18, 0.34) 54%,
+    rgba(7, 11, 18, 0) 100%
+  );
+  transition: opacity 380ms ease;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.dock-safe-area {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.log-pose-bar {
+  transition:
+    opacity 360ms ease,
+    border-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .portfolio-track {
-  transition: opacity 420ms ease;
+  transition: opacity 380ms ease;
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
 }
 
 html.horizon-view .portfolio-track {
-  opacity: 0.06;
+  opacity: 0;
   pointer-events: none;
 }
 
-html.horizon-view .desktop-scrim,
-html.horizon-view .mobile-scrim {
-  opacity: 0.05;
+html.horizon-view .atlas-header {
+  background: transparent;
+}
+
+html.horizon-view .dock-bottom-scrim {
+  opacity: 0.22;
+}
+
+/* Scene View idle fade after 2s pointer inactivity */
+html.horizon-view.scene-chrome-idle .atlas-header-content,
+html.horizon-view.scene-chrome-idle .log-pose-bar,
+html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
+  opacity: 0;
 }
 
 .hero-copy-shadow {
-  text-shadow: 0 1px 14px rgba(6, 10, 18, 0.85);
-}
-
-.atlas-pill {
-  background: rgba(10, 15, 24, 0.76);
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--brass-hairline));
-  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
-  transition:
-    border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 220ms ease;
+  text-shadow:
+    0 2px 18px rgba(5, 9, 16, 0.96),
+    0 1px 6px rgba(5, 9, 16, 0.95),
+    0 0 1px rgba(5, 9, 16, 0.98);
 }
 
 .surface-pill {
-  background: rgba(10, 15, 24, 0.76);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--brass-hairline));
+  background: rgba(9, 13, 21, 0.88);
+  border: 1px solid rgba(244, 240, 230, 0.14);
   transition:
-    border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 220ms ease,
     color 220ms ease;
 }
 
+/* Cards breathe cleanly at 0.82 on mobile and 0.90 on desktop */
 .surface-card {
-  background: var(--surface-panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--brass-hairline));
+  background: rgba(9, 13, 21, 0.82);
+  border: 1px solid rgba(244, 240, 230, 0.14);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--accent-warm) 18%, rgba(255, 255, 255, 0.06)),
-    0 12px 30px -16px rgba(0, 0, 0, 0.48);
+    inset 0 1px 0 rgba(226, 185, 111, 0.12),
+    0 12px 30px -16px rgba(0, 0, 0, 0.56);
   transition:
-    border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .surface-card {
+    background: var(--surface-panel);
+  }
+}
+
+/* Mobile Projects Horizontal Scroll-Snap Carousel */
+.project-carousel-track {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+}
+
+.project-carousel-track::-webkit-scrollbar {
+  display: none;
 }
 
 .dotted-brass-divider {
-  border-bottom: 1px dotted rgba(232, 200, 138, 0.24);
+  border-bottom: 1px dotted rgba(226, 185, 111, 0.28);
 }
 
 .ink-primary {
@@ -179,31 +264,29 @@ html.horizon-view .mobile-scrim {
 }
 
 .brass-tick {
-  border-color: color-mix(in srgb, var(--accent-warm) 55%, rgba(232, 200, 138, 0.32));
-  transition: border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: rgba(226, 185, 111, 0.34);
 }
 
 .accent-text {
   color: var(--accent);
-  transition: color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accent-warm-text {
   color: var(--accent-warm);
-  transition: color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accent-border {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--brass-hairline));
-  transition: border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: color-mix(in srgb, var(--accent) 44%, rgba(244, 240, 230, 0.16));
+  transition: border-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accent-cta {
   background-color: var(--accent);
-  color: #0a0f18;
+  color: #090d15;
   transition:
-    background-color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 900ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 120ms ease;
 }
 
@@ -214,13 +297,13 @@ html.horizon-view .mobile-scrim {
 .accent-dot {
   background-color: var(--accent);
   transition:
-    background-color 1000ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accent-progress {
   background-color: var(--accent);
-  transition: background-color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes scroll-progress-fill {
@@ -248,24 +331,20 @@ html.horizon-view .mobile-scrim {
   }
 }
 
-.sea-subtitle {
-  transition: opacity 280ms ease;
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-}
-
-.timeline-rail {
-  border-inline-start: 1px solid color-mix(in srgb, var(--accent) 40%, var(--brass-hairline));
-  transition: border-color 1000ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .field-control {
   background: rgba(7, 11, 18, 0.88);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--brass-hairline));
+  border: 1px solid rgba(244, 240, 230, 0.24);
   color: var(--ink-primary);
   font-size: max(1rem, 1em);
   transition: border-color 220ms ease;
+}
+
+.field-control::placeholder {
+  color: rgba(196, 190, 178, 0.56);
+}
+
+.field-control:focus-visible {
+  border-color: var(--accent);
 }
 
 .field-control:is(:user-invalid, .field-invalid) {
@@ -291,4 +370,13 @@ html.horizon-view .mobile-scrim {
   padding: 0 !important;
   border: 0 !important;
   white-space: nowrap !important;
+}
+
+@media (forced-colors: active) {
+  .surface-card,
+  .surface-pill,
+  .log-pose-bar,
+  .field-control {
+    border: 1px solid CanvasText;
+  }
 }

@@ -8,16 +8,17 @@ import { FboManager } from './fbo';
 import bloomBlurFrag from './shaders/bloom-blur.frag?raw';
 import bloomThresholdFrag from './shaders/bloom-threshold.frag?raw';
 import compositeFrag from './shaders/composite.frag?raw';
+import foregroundFrag from './shaders/foreground.frag?raw';
 import fullscreenVert from './shaders/fullscreen.vert?raw';
 import particlesFrag from './shaders/particles.frag?raw';
 import particlesVert from './shaders/particles.vert?raw';
 import sceneBgFrag from './shaders/scene-bg.frag?raw';
 import shipFrag from './shaders/ship.frag?raw';
 import shipVert from './shaders/ship.vert?raw';
-import { loadSilhouetteTextures, type SilhouetteTextures } from './textures';
+import { loadSceneTextures, type SceneTextures } from './textures';
 import { TUNING } from './tuning';
 
-export type ClimateIndex = 0 | 1 | 2 | 3;
+export type ClimateIndex = 0 | 1 | 2 | 3 | 4;
 
 export interface EngineState {
   readonly climateIndex: ClimateIndex;
@@ -53,12 +54,14 @@ interface SceneBgUniforms {
   readonly uIslandShadowA: WebGLUniformLocation | null;
   readonly uIslandMidA: WebGLUniformLocation | null;
   readonly uIslandHighlightA: WebGLUniformLocation | null;
+  readonly uRimTintA: WebGLUniformLocation | null;
   readonly uCliffLanternsA: WebGLUniformLocation | null;
   readonly uLanternIntensityA: WebGLUniformLocation | null;
   readonly uChapterIndexA: WebGLUniformLocation | null;
   readonly uIslandShadowB: WebGLUniformLocation | null;
   readonly uIslandMidB: WebGLUniformLocation | null;
   readonly uIslandHighlightB: WebGLUniformLocation | null;
+  readonly uRimTintB: WebGLUniformLocation | null;
   readonly uCliffLanternsB: WebGLUniformLocation | null;
   readonly uLanternIntensityB: WebGLUniformLocation | null;
   readonly uChapterIndexB: WebGLUniformLocation | null;
@@ -86,6 +89,7 @@ interface ShipUniforms {
   readonly uBaseUvY: WebGLUniformLocation | null;
   readonly uShipWaterlineY: WebGLUniformLocation | null;
   readonly uShipX: WebGLUniformLocation | null;
+  readonly uShipScale: WebGLUniformLocation | null;
   readonly uIsDesktop: WebGLUniformLocation | null;
   readonly uIsReflection: WebGLUniformLocation | null;
   readonly uShipTex: WebGLUniformLocation | null;
@@ -96,6 +100,25 @@ interface ShipUniforms {
   readonly uSunPos: WebGLUniformLocation | null;
   readonly uLanternIntensity: WebGLUniformLocation | null;
   readonly uStarIntensity: WebGLUniformLocation | null;
+  readonly uSignalPulse: WebGLUniformLocation | null;
+}
+
+interface ForegroundUniforms {
+  readonly program: WebGLProgram;
+  readonly uFgTexDawn: WebGLUniformLocation | null;
+  readonly uFgTexSakura: WebGLUniformLocation | null;
+  readonly uFgTexCanals: WebGLUniformLocation | null;
+  readonly uFgTexDrum: WebGLUniformLocation | null;
+  readonly uTime: WebGLUniformLocation | null;
+  readonly uAspect: WebGLUniformLocation | null;
+  readonly uPointer: WebGLUniformLocation | null;
+  readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uFgWeights: WebGLUniformLocation | null;
+  readonly uOpacityScale: WebGLUniformLocation | null;
+  readonly uSunPos: WebGLUniformLocation | null;
+  readonly uSunColor: WebGLUniformLocation | null;
+  readonly uRimTint: WebGLUniformLocation | null;
+  readonly uSkyHorizon: WebGLUniformLocation | null;
 }
 
 interface ParticlesUniforms {
@@ -103,6 +126,8 @@ interface ParticlesUniforms {
   readonly uTime: WebGLUniformLocation | null;
   readonly uParticleDrift: WebGLUniformLocation | null;
   readonly uParticleColor: WebGLUniformLocation | null;
+  readonly uWinterSparkle: WebGLUniformLocation | null;
+  readonly uSignalPulse: WebGLUniformLocation | null;
 }
 
 interface BloomThresholdUniforms {
@@ -132,16 +157,19 @@ interface CompositeUniforms {
   readonly uSaturationBoost: WebGLUniformLocation | null;
   readonly uVignetteStrength: WebGLUniformLocation | null;
   readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uUiScrim: WebGLUniformLocation | null;
+  readonly uChartRoom: WebGLUniformLocation | null;
 }
 
 interface GpuResources {
   readonly fbo: FboManager;
-  readonly textures: SilhouetteTextures;
+  readonly textures: SceneTextures;
   readonly emptyVao: WebGLVertexArrayObject;
   readonly particleVao: WebGLVertexArrayObject;
   readonly particleVbo: WebGLBuffer;
   readonly sceneBg: SceneBgUniforms;
   readonly ship: ShipUniforms;
+  readonly foreground: ForegroundUniforms;
   readonly particles: ParticlesUniforms;
   readonly bloomThreshold: BloomThresholdUniforms;
   readonly bloomBlur: BloomBlurUniforms;
@@ -254,6 +282,7 @@ function createParticleBuffer(gl: WebGL2RenderingContext): {
 function buildPrograms(gl: WebGL2RenderingContext) {
   const sceneBgProgram = linkProgram(gl, fullscreenVert, sceneBgFrag, 'scene-bg');
   const shipProgram = linkProgram(gl, shipVert, shipFrag, 'ship');
+  const foregroundProgram = linkProgram(gl, fullscreenVert, foregroundFrag, 'foreground');
   const particlesProgram = linkProgram(gl, particlesVert, particlesFrag, 'particles');
   const bloomThresholdProgram = linkProgram(
     gl,
@@ -283,12 +312,14 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIslandShadowA: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowA'),
     uIslandMidA: gl.getUniformLocation(sceneBgProgram, 'uIslandMidA'),
     uIslandHighlightA: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightA'),
+    uRimTintA: gl.getUniformLocation(sceneBgProgram, 'uRimTintA'),
     uCliffLanternsA: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsA'),
     uLanternIntensityA: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityA'),
     uChapterIndexA: gl.getUniformLocation(sceneBgProgram, 'uChapterIndexA'),
     uIslandShadowB: gl.getUniformLocation(sceneBgProgram, 'uIslandShadowB'),
     uIslandMidB: gl.getUniformLocation(sceneBgProgram, 'uIslandMidB'),
     uIslandHighlightB: gl.getUniformLocation(sceneBgProgram, 'uIslandHighlightB'),
+    uRimTintB: gl.getUniformLocation(sceneBgProgram, 'uRimTintB'),
     uCliffLanternsB: gl.getUniformLocation(sceneBgProgram, 'uCliffLanternsB'),
     uLanternIntensityB: gl.getUniformLocation(sceneBgProgram, 'uLanternIntensityB'),
     uChapterIndexB: gl.getUniformLocation(sceneBgProgram, 'uChapterIndexB'),
@@ -316,6 +347,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uBaseUvY: gl.getUniformLocation(shipProgram, 'uBaseUvY'),
     uShipWaterlineY: gl.getUniformLocation(shipProgram, 'uShipWaterlineY'),
     uShipX: gl.getUniformLocation(shipProgram, 'uShipX'),
+    uShipScale: gl.getUniformLocation(shipProgram, 'uShipScale'),
     uIsDesktop: gl.getUniformLocation(shipProgram, 'uIsDesktop'),
     uIsReflection: gl.getUniformLocation(shipProgram, 'uIsReflection'),
     uShipTex: gl.getUniformLocation(shipProgram, 'uShipTex'),
@@ -326,6 +358,25 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uSunPos: gl.getUniformLocation(shipProgram, 'uSunPos'),
     uLanternIntensity: gl.getUniformLocation(shipProgram, 'uLanternIntensity'),
     uStarIntensity: gl.getUniformLocation(shipProgram, 'uStarIntensity'),
+    uSignalPulse: gl.getUniformLocation(shipProgram, 'uSignalPulse'),
+  };
+
+  const foreground: ForegroundUniforms = {
+    program: foregroundProgram,
+    uFgTexDawn: gl.getUniformLocation(foregroundProgram, 'uFgTexDawn'),
+    uFgTexCanals: gl.getUniformLocation(foregroundProgram, 'uFgTexCanals'),
+    uFgTexSakura: gl.getUniformLocation(foregroundProgram, 'uFgTexSakura'),
+    uFgTexDrum: gl.getUniformLocation(foregroundProgram, 'uFgTexDrum'),
+    uTime: gl.getUniformLocation(foregroundProgram, 'uTime'),
+    uAspect: gl.getUniformLocation(foregroundProgram, 'uAspect'),
+    uPointer: gl.getUniformLocation(foregroundProgram, 'uPointer'),
+    uIsDesktop: gl.getUniformLocation(foregroundProgram, 'uIsDesktop'),
+    uFgWeights: gl.getUniformLocation(foregroundProgram, 'uFgWeights'),
+    uOpacityScale: gl.getUniformLocation(foregroundProgram, 'uOpacityScale'),
+    uSunPos: gl.getUniformLocation(foregroundProgram, 'uSunPos'),
+    uSunColor: gl.getUniformLocation(foregroundProgram, 'uSunColor'),
+    uRimTint: gl.getUniformLocation(foregroundProgram, 'uRimTint'),
+    uSkyHorizon: gl.getUniformLocation(foregroundProgram, 'uSkyHorizon'),
   };
 
   const particles: ParticlesUniforms = {
@@ -333,6 +384,8 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uTime: gl.getUniformLocation(particlesProgram, 'uTime'),
     uParticleDrift: gl.getUniformLocation(particlesProgram, 'uParticleDrift'),
     uParticleColor: gl.getUniformLocation(particlesProgram, 'uParticleColor'),
+    uWinterSparkle: gl.getUniformLocation(particlesProgram, 'uWinterSparkle'),
+    uSignalPulse: gl.getUniformLocation(particlesProgram, 'uSignalPulse'),
   };
 
   const bloomThreshold: BloomThresholdUniforms = {
@@ -362,9 +415,11 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uSaturationBoost: gl.getUniformLocation(compositeProgram, 'uSaturationBoost'),
     uVignetteStrength: gl.getUniformLocation(compositeProgram, 'uVignetteStrength'),
     uIsDesktop: gl.getUniformLocation(compositeProgram, 'uIsDesktop'),
+    uUiScrim: gl.getUniformLocation(compositeProgram, 'uUiScrim'),
+    uChartRoom: gl.getUniformLocation(compositeProgram, 'uChartRoom'),
   };
 
-  return { sceneBg, ship, particles, bloomThreshold, bloomBlur, composite };
+  return { sceneBg, ship, foreground, particles, bloomThreshold, bloomBlur, composite };
 }
 
 export class DotMatrixEngine {
@@ -383,9 +438,16 @@ export class DotMatrixEngine {
   private targetPointerY = 0;
   private readonly pointerVec = new Float32Array([0, 0]);
   private readonly particleDriftVec = new Float32Array([0.14, -0.045]);
-  private readonly chapterWeightsVec = new Float32Array(4);
+  private readonly chapterWeightsVec = new Float32Array(5);
+  private readonly fgWeightsVec = new Float32Array(4);
   private readonly gridSizeVec = new Float32Array(2);
   private readonly blurDirVec = new Float32Array(2);
+
+  private uiScrimCurrent = 1;
+  private uiScrimTarget = 1;
+  private chartRoomCurrent = 0;
+  private chartRoomTarget = 0;
+  private signalPulseStrength = 0;
 
   private cssW = 1;
   private cssH = 1;
@@ -407,7 +469,7 @@ export class DotMatrixEngine {
     this.gl = gl;
     this.climateA = options.initialClimate ?? 0;
     this.climateB = this.climateA;
-    interpolateClimate(CLIMATES[this.climateA], CLIMATES[this.climateB], 0, this.activeClimate);
+    interpolateClimate(this.climateA, this.climateB, 0, this.activeClimate);
 
     this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.reducedMotion = this.reducedMotionQuery.matches;
@@ -451,7 +513,7 @@ export class DotMatrixEngine {
     this.cssW = Math.max(1, window.innerWidth);
     this.cssH = Math.max(1, window.innerHeight);
 
-    const textures = await loadSilhouetteTextures(gl, this.options.onLoadProgress);
+    const textures = await loadSceneTextures(gl, this.options.onLoadProgress);
     if (this.disposed) {
       textures.dispose();
       return;
@@ -497,6 +559,7 @@ export class DotMatrixEngine {
     gl.deleteBuffer(g.particleVbo);
     gl.deleteProgram(g.sceneBg.program);
     gl.deleteProgram(g.ship.program);
+    gl.deleteProgram(g.foreground.program);
     gl.deleteProgram(g.particles.program);
     gl.deleteProgram(g.bloomThreshold.program);
     gl.deleteProgram(g.bloomBlur.program);
@@ -505,6 +568,29 @@ export class DotMatrixEngine {
 
   setScrollProgress(progress: number): void {
     this.scrollProgress = Math.min(1, Math.max(0, progress));
+  }
+
+  setUiScrim(value: number): void {
+    this.uiScrimTarget = Math.min(1, Math.max(0, value));
+    if (!this.motionEnabled) {
+      this.uiScrimCurrent = this.uiScrimTarget;
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  }
+
+  setChartRoom(active: boolean): void {
+    this.chartRoomTarget = active ? 1 : 0;
+    if (!this.motionEnabled) {
+      this.chartRoomCurrent = this.chartRoomTarget;
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
+  }
+
+  triggerSignalPulse(): void {
+    this.signalPulseStrength = 1;
+    if (!this.motionEnabled) {
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
   }
 
   setClimateState(
@@ -524,8 +610,8 @@ export class DotMatrixEngine {
     this.climateB = secondaryIndex;
     this.climateBlend = clamped;
     interpolateClimate(
-      CLIMATES[this.climateA],
-      CLIMATES[this.climateB],
+      this.climateA,
+      this.climateB,
       this.climateBlend,
       this.activeClimate,
     );
@@ -553,6 +639,8 @@ export class DotMatrixEngine {
       }
     } else {
       this.stopLoop();
+      this.uiScrimCurrent = this.uiScrimTarget;
+      this.chartRoomCurrent = this.chartRoomTarget;
       this.renderFrame(STATIC_REDUCED_TIME);
     }
   }
@@ -612,9 +700,23 @@ export class DotMatrixEngine {
     this.pointerVec[0] += (this.targetPointerX - this.pointerVec[0]) * pointerLerp;
     this.pointerVec[1] += (this.targetPointerY - this.pointerVec[1]) * pointerLerp;
 
-    // Continuous CPU integration prevents particle jumps across climate shifts
-    this.particleDriftVec[0] += this.activeClimate.particleDriftX * dt;
-    this.particleDriftVec[1] += this.activeClimate.particleDriftY * dt;
+    const scrimLerp = 1 - Math.exp(-dt * 6.5);
+    this.uiScrimCurrent += (this.uiScrimTarget - this.uiScrimCurrent) * scrimLerp;
+
+    const chartLerp = 1 - Math.exp(-dt * 5.5);
+    this.chartRoomCurrent += (this.chartRoomTarget - this.chartRoomCurrent) * chartLerp;
+
+    if (this.signalPulseStrength > 0) {
+      this.signalPulseStrength *= Math.exp(-dt * 0.65);
+      if (this.signalPulseStrength < 0.002) {
+        this.signalPulseStrength = 0;
+      }
+    }
+
+    // Continuous CPU integration prevents particle jumps across climate shifts; slow cleanly in Chart Room
+    const driftScale = 1 - this.chartRoomCurrent * 0.72;
+    this.particleDriftVec[0] += this.activeClimate.particleDrift[0] * dt * driftScale;
+    this.particleDriftVec[1] += this.activeClimate.particleDrift[1] * dt * driftScale;
 
     this.renderFrame(this.simTime);
     this.rafId = requestAnimationFrame(this.tick);
@@ -630,6 +732,8 @@ export class DotMatrixEngine {
     const m = g.fbo.gridMetrics;
     const aspect = this.cssW / this.cssH;
     const isDesktop = this.cssW >= 1024 ? 1.0 : 0.0;
+    const isMobilePortrait = this.cssW < 768 && this.cssH >= this.cssW;
+    const horizonY = isMobilePortrait ? 0.36 : TUNING.horizonY;
     const c = this.activeClimate;
     const presetA = CLIMATES[this.climateA];
     const presetB = CLIMATES[this.climateB];
@@ -644,6 +748,7 @@ export class DotMatrixEngine {
     this.chapterWeightsVec[1] = 0;
     this.chapterWeightsVec[2] = 0;
     this.chapterWeightsVec[3] = 0;
+    this.chapterWeightsVec[4] = 0;
     this.chapterWeightsVec[this.climateA] += 1 - blend;
     this.chapterWeightsVec[this.climateB] += blend;
 
@@ -652,7 +757,7 @@ export class DotMatrixEngine {
     const opacityA = 1 - smoothstep(0.32, 0.90, blend);
     const opacityB = blend > 0.001 ? smoothstep(0.10, 0.68, blend) : 0;
 
-    // Pass 1A: 7-Layer Atmospheric Sky, Horizons, Islands, Ocean & Framing -> sceneFbo
+    // Pass 1A: Layers 0-5 (Sky gradient, stars/moon/aurora, clouds, far horizon, full-color islands, ocean)
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.scene.fbo);
     gl.viewport(0, 0, m.gridW, m.gridH);
     gl.disable(gl.BLEND);
@@ -663,10 +768,10 @@ export class DotMatrixEngine {
     gl.uniform1f(bg.uTime, timeSec);
     gl.uniform1f(bg.uAspect, aspect);
     gl.uniform2fv(bg.uPointer, this.pointerVec);
-    gl.uniform1f(bg.uHorizonY, TUNING.horizonY);
+    gl.uniform1f(bg.uHorizonY, horizonY);
     gl.uniform1f(bg.uScrollProgress, this.scrollProgress);
     gl.uniform1f(bg.uTransitionMist, transitionMist);
-    gl.uniform4fv(bg.uChapterWeights, this.chapterWeightsVec);
+    gl.uniform1fv(bg.uChapterWeights, this.chapterWeightsVec);
 
     gl.uniform3fv(bg.uSkyZenith, c.skyZenith);
     gl.uniform3fv(bg.uSkyTop, c.skyTop);
@@ -679,6 +784,7 @@ export class DotMatrixEngine {
     gl.uniform3fv(bg.uIslandShadowA, presetA.islandShadow);
     gl.uniform3fv(bg.uIslandMidA, presetA.islandMid);
     gl.uniform3fv(bg.uIslandHighlightA, presetA.islandHighlight);
+    gl.uniform3fv(bg.uRimTintA, presetA.rimTint);
     gl.uniform1f(bg.uCliffLanternsA, presetA.cliffLanterns);
     gl.uniform1f(bg.uLanternIntensityA, presetA.lanternIntensity);
     gl.uniform1f(bg.uChapterIndexA, this.climateA);
@@ -686,6 +792,7 @@ export class DotMatrixEngine {
     gl.uniform3fv(bg.uIslandShadowB, presetB.islandShadow);
     gl.uniform3fv(bg.uIslandMidB, presetB.islandMid);
     gl.uniform3fv(bg.uIslandHighlightB, presetB.islandHighlight);
+    gl.uniform3fv(bg.uRimTintB, presetB.rimTint);
     gl.uniform1f(bg.uCliffLanternsB, presetB.cliffLanterns);
     gl.uniform1f(bg.uLanternIntensityB, presetB.lanternIntensity);
     gl.uniform1f(bg.uChapterIndexB, this.climateB);
@@ -712,20 +819,31 @@ export class DotMatrixEngine {
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Pass 1B.1: Ship Waterline Reflection & Wake + Color-Lit Ship -> sceneFbo
+    // Pass 1B.1: Ship Waterline Reflection & Wake + Full-Color Caravel -> sceneFbo
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
     const sh = g.ship;
     const shipTex = g.textures.ship;
+    const shipX =
+      isDesktop > 0.5
+        ? c.shipX
+        : TUNING.shipMobileX + (c.shipX - 0.71) * 0.45;
+    const shipWaterlineY = isMobilePortrait
+      ? 0.22
+      : isDesktop > 0.5
+        ? TUNING.shipWaterlineY
+        : 0.25;
+
     gl.useProgram(sh.program);
     gl.uniform1f(sh.uTime, timeSec);
     gl.uniform1f(sh.uAspect, aspect);
     gl.uniform2fv(sh.uPointer, this.pointerVec);
     gl.uniform1f(sh.uShipAspect, shipTex.aspect);
     gl.uniform1f(sh.uBaseUvY, shipTex.baseUvY);
-    gl.uniform1f(sh.uShipWaterlineY, TUNING.shipWaterlineY);
-    gl.uniform1f(sh.uShipX, isDesktop > 0.5 ? TUNING.shipDesktopX : TUNING.shipMobileX);
+    gl.uniform1f(sh.uShipWaterlineY, shipWaterlineY);
+    gl.uniform1f(sh.uShipX, shipX);
+    gl.uniform1f(sh.uShipScale, c.shipScale);
     gl.uniform1f(sh.uIsDesktop, isDesktop);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -739,13 +857,56 @@ export class DotMatrixEngine {
     gl.uniform2fv(sh.uSunPos, c.sunPos);
     gl.uniform1f(sh.uLanternIntensity, c.lanternIntensity);
     gl.uniform1f(sh.uStarIntensity, c.starIntensity);
+    gl.uniform1f(sh.uSignalPulse, this.signalPulseStrength);
 
     gl.uniform1f(sh.uIsReflection, 1.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.uniform1f(sh.uIsReflection, 0.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    // Pass 1B.2: Slow Meditative Weather Particles -> sceneFbo
+    // Pass 1B.2: Layer 6 Backlit Top-Right Foreground Framing Sprites -> sceneFbo
+    const fgOpacityScale = Math.max(0, 1 - this.chartRoomCurrent);
+    this.fgWeightsVec[0] = this.chapterWeightsVec[0];
+    this.fgWeightsVec[1] = this.chapterWeightsVec[1];
+    this.fgWeightsVec[2] = this.chapterWeightsVec[2];
+    this.fgWeightsVec[3] = this.chapterWeightsVec[3];
+    if (
+      fgOpacityScale > 0.01 &&
+      this.fgWeightsVec[0] + this.fgWeightsVec[1] + this.fgWeightsVec[2] + this.fgWeightsVec[3] > 0.005
+    ) {
+      const fg = g.foreground;
+      gl.useProgram(fg.program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDawn.texture);
+      gl.uniform1i(fg.uFgTexDawn, 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgCanals.texture);
+      gl.uniform1i(fg.uFgTexCanals, 1);
+
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgSakura.texture);
+      gl.uniform1i(fg.uFgTexSakura, 2);
+
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDrum.texture);
+      gl.uniform1i(fg.uFgTexDrum, 3);
+
+      gl.uniform1f(fg.uTime, timeSec);
+      gl.uniform1f(fg.uAspect, aspect);
+      gl.uniform2fv(fg.uPointer, this.pointerVec);
+      gl.uniform1f(fg.uIsDesktop, isDesktop);
+      gl.uniform4fv(fg.uFgWeights, this.fgWeightsVec);
+      gl.uniform1f(fg.uOpacityScale, fgOpacityScale);
+      gl.uniform2fv(fg.uSunPos, c.sunPos);
+      gl.uniform3fv(fg.uSunColor, c.sunColor);
+      gl.uniform3fv(fg.uRimTint, c.rimTint);
+      gl.uniform3fv(fg.uSkyHorizon, c.skyHorizon);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // Pass 1B.3: Slow Meditative Weather Particles -> sceneFbo
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.bindVertexArray(g.particleVao);
     const pt = g.particles;
@@ -753,6 +914,8 @@ export class DotMatrixEngine {
     gl.uniform1f(pt.uTime, timeSec);
     gl.uniform2fv(pt.uParticleDrift, this.particleDriftVec);
     gl.uniform3fv(pt.uParticleColor, c.particleColor);
+    gl.uniform1f(pt.uWinterSparkle, this.chapterWeightsVec[3]);
+    gl.uniform1f(pt.uSignalPulse, this.signalPulseStrength);
     gl.drawArrays(gl.POINTS, 0, TUNING.particleCount);
 
     // Pass 2: 2-Level Separable Bloom
@@ -835,6 +998,8 @@ export class DotMatrixEngine {
     gl.uniform1f(cp.uSaturationBoost, TUNING.saturationBoost);
     gl.uniform1f(cp.uVignetteStrength, TUNING.vignetteStrength);
     gl.uniform1f(cp.uIsDesktop, isDesktop);
+    gl.uniform1f(cp.uUiScrim, this.uiScrimCurrent);
+    gl.uniform1f(cp.uChartRoom, this.chartRoomCurrent);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

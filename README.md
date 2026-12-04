@@ -1,61 +1,50 @@
-# Grand Line Portfolio
+# Abhed Srivastava — Data & ML Portfolio
 
-A scrollable nautical developer portfolio built with Vite, TypeScript, Tailwind CSS v4, and a custom zero-dependency WebGL2 dot-matrix ocean engine with four climate chapters, dynamic UI accent syncing, and CSS/no-JS fallbacks.
+A nautical cartographer portfolio built with **Vite**, **TypeScript (`strict`)**, **Tailwind CSS v4**, and a zero-dependency **WebGL2 dot-matrix ocean engine** featuring five synchronized climate chapters, inline SVG architecture visualizations, **Ship's Log** (`#/log/<slug>`) case studies, and a **Resend** serverless contact API.
 
-## Tech Stack
+## Architecture & Chapters
 
-- **Build & Tooling:** Vite, TypeScript (`strict`), Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Graphics:** Raw WebGL2 + GLSL ES 3.00 (1:1 grid-locked FBOs, `RGBA16F` HDR with `RGBA8` fallback, 2-level separable Gaussian bloom, saturation-preserving ACES composite)
-- **Runtime Dependencies:** Zero external runtime UI, animation, or 3D libraries
+| Index | Route / Section | Theme & Island | Mood & Highlights |
+| :--- | :--- | :--- | :--- |
+| **0** | `#overview` | **CH. 01 · Dawn Coast** | Emerald summer cove, sunlit caravel, News Coo gulls |
+| **1** | `#projects` | **CH. 02 · Wano Harbor** | Crimson-gold sunset, hot-pink sakura bough, pagoda & Toro Nagashi lanterns |
+| **2** | `#experience` | **CH. 03 · Water 7** | Aqua midday citadels, cascading viaducts, gliding Puffing Tom |
+| **3** | `#toolkit` | **CH. 04 · Drum Peaks** | Alpine winter sapphire, snow-capped Drum Rockies, frosted pink pine & snow crystals |
+| **4** | `#contact` | **CH. 05 · Calm Belt** | Moonlit indigo arches, aurora curtains, bioluminescent ship wake |
+| **Log** | `#/log/<slug>` | **Chart Room** | Calmed midnight-navy chart grid for deep technical case studies (`medallion-warehouse`, `churn-analytics`, `inventory-optimization`) |
+
+## Key Stack Highlights
+
+- **Frontend:** Vite + TypeScript (`strict`, `noUnusedLocals`) + Tailwind CSS v4 (`@tailwindcss/vite`)
+- **Graphics Engine:** Raw WebGL2 (`RGBA16F` HDR with `RGBA8` fallback), 1:1 grid-locked FBO (`MAX_CELLS = 68000`, DPR capped at `2`), 2-level separable Gaussian bloom, chroma-preserving tone mapping, shader-level `uUiScrim` & `uChartRoom`, BFS flood-fill sprite keying (`src/graphics/textures.ts`), and zero `backdrop-filter` rules
+- **Scroll & Navigation:** Native `window.scrollY` with viewport-centered safe-zone scrolling (`src/scroll/chapters.ts`) synchronized 1:1 with `CHAPTERS` (`src/graphics/climates.ts`), top nav, mobile drawer, and detached two-pill HUD (`src/ui/dock.ts`)
+- **Backend:** Vercel Serverless Function (`api/contact.ts`) powered by [Resend](https://resend.com) with input validation, HTML escaping, honeypot field, and per-IP rate limiting
 
 ## Local Development & Build
 
 ```sh
 npm install
-npm run dev      # Start local Vite dev server
-npx tsc --noEmit # Run strict TypeScript typecheck
-npm run build    # Produce production bundle in dist/
-npm run preview  # Preview production build locally
+npm run dev       # Start local Vite dev server (frontend only)
+npx tsc --noEmit  # Typecheck src/ and api/contact.ts together
+npm run build     # Produce production bundle in dist/
+npm run preview   # Preview built bundle locally
 ```
 
-## Project Structure
+## Contact Backend Setup (Resend + Vercel)
 
-```text
-index.html                  # Document shell, SEO/OG metadata, favicon, scrims, <noscript> fallback
-public/assets/              # Keyed silhouette PNGs (ship + 4 islands) and 16:10 project covers
-src/
-  main.ts                   # App bootstrap, startup veil, WebGL fallback, 4 Hz HUD loop
-  data/portfolio.ts         # Centralized profile, projects, and experience data
-  scroll/chapters.ts        # Section offset tracking, damped scroll, 65% dwell / 35% transitions
-  ui/renderPortfolio.ts     # Header, Log Pose rail, telemetry strip, and 4 page sections
-  styles/main.css           # Tailwind v4 setup, chapter CSS accent tokens, fallback dot grid
-  graphics/
-    engine.ts               # Multi-pass WebGL2 renderer and lifecycle handler
-    fbo.ts                  # Grid-locked FBO manager and HDR float buffer probe
-    textures.ts             # Parallel white-to-alpha silhouette loader and mipmap uploader
-    climates.ts             # 4 Grand Line color palettes and interpolation helpers
-    tuning.ts               # Grid density, dot geometry, bloom, and scroll damping constants
-    shaders/                # GLSL ES 3.00 vertex and fragment shaders
-```
+The Contact form submits `POST /api/contact` handled by [api/contact.ts](api/contact.ts). If running purely statically without serverless routes, failed dispatches surface an inline **Open in Mail App** fallback prefilled with the draft.
 
-## Personalization Checklist
-
-1. **Profile, Projects & Experience:** Edit [src/data/portfolio.ts](src/data/portfolio.ts) and replace every entry marked `// TODO: REPLACE` (`name`, `brandTag`, `status`, `email`, `socials`, project metrics/URLs, and experience dates/locations).
-2. **Metadata & No-JS Fallback:** Update the `<title>`, `<meta name="description">`, Open Graph/Twitter tags, and `<noscript>` fallback block in [index.html](index.html) to match your own name and bio.
-3. **Resume PDF:** Drop your resume file at `public/resume.pdf` (or update `PROFILE.resumeUrl` in [src/data/portfolio.ts](src/data/portfolio.ts)).
-4. **Contact Form Endpoint:** Set `PROFILE.formspreeEndpoint` in [src/data/portfolio.ts](src/data/portfolio.ts) to your Formspree URL to enable direct `POST` submissions. Leaving it empty keeps the `Compose in Email Client` `mailto:` fallback active.
-5. **Project Covers:** Replace `public/assets/project-1.webp` through `project-3.webp` (`16:10`, ~`960×600`) with your own project screenshots or artwork.
-
-## Visual Tuning Guide
-
-- **Engine & Grid Constants ([src/graphics/tuning.ts](src/graphics/tuning.ts)):** Adjust `desktopCellSize` / `mobileCellSize` (dot density), `maxCells` (`55000` cell cap), `dotMinRadius` / `dotMaxRadius` / `dotEdgeSoftness`, `gapFloor` / `dotPeak`, `bloomThresholdHDR` / `bloomThresholdLDR` / `bloomIntensity`, `saturationBoost`, and `vignetteStrength`.
-- **Chapter Palettes ([src/graphics/climates.ts](src/graphics/climates.ts)):** Customize normalized RGB colors (`skyTop`, `skyMid`, `skyHorizon`, `waterFar`, `waterNear`, `islandShadow`, `islandMid`, `islandHighlight`, `sailTint`, `sunColor`, `particleColor`), `sunPos`, `beamIntensity`, `lanternIntensity`, `starIntensity`, and `cliffLanterns` for `dawn_coast`, `sakura_harbor`, `canal_city`, and `calm_belt`.
-- **UI Accent Tokens ([src/styles/main.css](src/styles/main.css)):** Adjust `--accent` and `--accent-warm` per `html[data-chapter="0".."3"]`.
-
-## Deployment
-
-Deploy as a static Vite site on **Vercel**, **Netlify**, or **Cloudflare Pages**:
-
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **CLI quick deploys:** `npx vercel --prod` · `npx netlify deploy --prod --dir=dist` · `npx wrangler pages deploy dist`
+1. **Copy env template and add your Resend key:**
+   ```sh
+   cp .env.example .env
+   # Set RESEND_API_KEY, CONTACT_TO_EMAIL, and CONTACT_FROM_EMAIL
+   ```
+2. **Test the full stack locally (frontend + `/api/contact`):**
+   ```sh
+   npx vercel dev
+   ```
+3. **Configure environment variables in Vercel Dashboard** (Project Settings → Environment Variables) before deploying:
+   - `RESEND_API_KEY`: Your Resend API key (`re_...`)
+   - `CONTACT_TO_EMAIL`: Recipient inbox (`abhed8604@gmail.com`)
+   - `CONTACT_FROM_EMAIL`: Verified sender identity (or `Portfolio Contact <onboarding@resend.dev>` for testing)
+   - Deploy with `npx vercel --prod`.

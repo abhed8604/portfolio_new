@@ -17,6 +17,7 @@ uniform float uShipAspect;
 uniform float uBaseUvY;
 uniform float uShipWaterlineY;
 uniform float uShipX;
+uniform float uShipScale;
 uniform float uIsDesktop;
 uniform float uIsReflection;
 
@@ -29,12 +30,12 @@ void main() {
   vUv = uv;
 
   // Tranquil prime-ratio swell physics for serene buoyant motion
-  float bobY = sin(uTime * 0.85) * 0.0065 + sin(uTime * 0.43 + 1.2) * 0.003;
-  float pitchRad = sin(uTime * 0.68 + 0.5) * 0.026;
+  float bobY = sin(uTime * 0.85) * 0.0055 + sin(uTime * 0.43 + 1.2) * 0.0026;
+  float pitchRad = sin(uTime * 0.68 + 0.5) * 0.022;
   float waterline = uShipWaterlineY + bobY;
   vWaterlineY = waterline;
 
-  float shipH = mix(0.25, 0.34, uIsDesktop);
+  float shipH = mix(0.26, 0.35, uIsDesktop) * uShipScale;
   float shipW = shipH * uShipAspect / max(0.25, uAspect);
   // Layer 4 midground depth: 0.85x pointer parallax
   float shipCenterX = uShipX + uPointer.x * 0.0136;
