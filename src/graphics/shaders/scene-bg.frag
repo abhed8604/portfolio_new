@@ -46,8 +46,10 @@ uniform float uIslandAspectA;
 uniform float uIslandAspectB;
 uniform float uIslandPanA;
 uniform float uIslandPanB;
+uniform float uIslandScaleB;
 uniform float uIslandOpacityA;
 uniform float uIslandOpacityB;
+uniform float uIslandExtraHazeB;
 uniform float uClimateBlend;
 
 out vec4 fragColor;
@@ -87,15 +89,16 @@ vec4 sampleIslandSprite(
   sampler2D tex,
   float islandAspect,
   float panX,
+  float islandScale,
   vec2 uv,
   vec2 midParallax,
   out vec2 outIslandUv
 ) {
   float isDesktop = step(1.1, uAspect);
   float maxW = mix(0.94, 0.56, isDesktop);
-  float boxH = min(0.36, maxW * uAspect / max(0.25, islandAspect));
+  float boxH = min(0.36, maxW * uAspect / max(0.25, islandAspect)) * islandScale;
   float boxW = boxH * islandAspect / uAspect;
-  float centerX = mix(0.50, 0.68, isDesktop) + panX + midParallax.x;
+  float centerX = mix(0.50, 0.68, isDesktop) + panX + midParallax.x * mix(0.45, 1.0, islandScale);
 
   vec2 islandUv = vec2(
     (uv.x - (centerX - boxW * 0.5)) / max(0.001, boxW),
@@ -106,9 +109,46 @@ vec4 sampleIslandSprite(
   float inBounds =
     step(0.0, islandUv.x) * step(islandUv.x, 1.0) *
     step(0.0, islandUv.y) * step(islandUv.y, 1.0);
-  vec4 sampled = textureLod(tex, clamp(islandUv, 0.0, 1.0), 0.35);
+  vec4 sampled = textureLod(tex, clamp(islandUv, 0.0, 1.0), mix(0.85, 0.35, islandScale));
   sampled.a *= inBounds;
   return sampled;
+}
+
+// Procedural 4-sail wooden windmill rotor mask & shade centered on hub (0,0) in aspect-corrected coords
+void evalWindmillRotor(vec2 delta, float theta, out float outMask, out float outIsTimber) {
+  float r = length(delta);
+  outMask = 0.0;
+  outIsTimber = 0.0;
+  if (r > 0.225) {
+    return;
+  }
+
+  float hub = 1.0 - smoothstep(0.017, 0.022, r);
+  float c = cos(theta);
+  float s = sin(theta);
+  vec2 b0 = vec2(c * delta.x - s * delta.y, s * delta.x + c * delta.y);
+  vec2 b1 = vec2(-b0.y, b0.x);
+  vec2 b2 = -b0;
+  vec2 b3 = vec2(b0.y, -b0.x);
+
+  float spars = 0.0;
+  float sails = 0.0;
+
+  for (int i = 0; i < 4; i++) {
+    vec2 b = i == 0 ? b0 : (i == 1 ? b1 : (i == 2 ? b2 : b3));
+    float sparBand = (1.0 - smoothstep(0.005, 0.009, abs(b.x))) *
+      smoothstep(0.014, 0.022, b.y) * smoothstep(0.214, 0.206, b.y);
+    float rib = step(0.43, abs(fract(b.y * 28.0) - 0.5)) *
+      smoothstep(0.004, 0.008, b.x) * smoothstep(0.044, 0.039, b.x) *
+      smoothstep(0.046, 0.052, b.y) * smoothstep(0.205, 0.198, b.y);
+    float sailBand = smoothstep(0.005, 0.010, b.x) * smoothstep(0.045, 0.039, b.x) *
+      smoothstep(0.046, 0.054, b.y) * smoothstep(0.206, 0.198, b.y);
+    spars = max(spars, max(sparBand, rib * 0.85));
+    sails = max(sails, sailBand * (1.0 - rib * 0.72));
+  }
+
+  outMask = clamp(max(hub, max(spars, sails)), 0.0, 1.0);
+  outIsTimber = clamp(max(hub, spars), 0.0, 1.0);
 }
 
 // Layer 1: Far distant horizon silhouettes (0.22x parallax + atmospheric haze)
@@ -118,30 +158,35 @@ vec3 paintFarHorizon(vec2 uv, vec3 sky, vec3 horizonMistColor, vec2 farParallax)
   float skyT = clamp((uv.y - uHorizonY) / max(0.001, 1.0 - uHorizonY), 0.0, 1.0);
   float isDesktop = step(1.1, uAspect);
 
-  // Ch 0: Soft East Blue distant coastal headlands
+  // Ch 0: Conical Mt. Colubo rising behind Foosha on the left shoulder + East Blue headlands
+  float coluboCx = mix(0.28, 0.49, isDesktop);
+  float coluboDx = abs(fx - coluboCx);
+  float coluboSlope = clamp(1.0 - coluboDx / 0.145, 0.0, 1.0);
+  float coluboPeak = pow(coluboSlope, 1.25) * 0.195;
   float ridgeNoise = fbm(vec2(fx * 6.5, 2.1));
-  float hDawn = (0.028 + 0.024 * sin(fx * 4.2 + 0.45) + 0.016 * ridgeNoise) *
-    smoothstep(0.08, 0.42, fx);
+  float hDawnBase = (0.028 + 0.022 * sin(fx * 4.2 + 0.45) + 0.014 * ridgeNoise) *
+    smoothstep(0.06, 0.38, fx);
+  float hDawn = max(coluboPeak, hDawnBase);
 
   // Ch 1: Distant Water 7 misty sea-cliffs
-  float hCanals = 0.034 + 0.030 * smoothstep(0.35, 0.72, fbm(vec2(fx * 6.2, 7.1)));
+  float hCanals = 0.032 + 0.026 * smoothstep(0.35, 0.72, fbm(vec2(fx * 6.2, 7.1)));
 
-  // Ch 2: Distant iconic Mt. Fujiyama peeking cleanly on the right shoulder + ridge
-  float fujiCx = mix(0.68, 0.76, isDesktop);
+  // Ch 2: Iconic flat-topped volcanic silhouette of Mt. Fujiyama behind Flower Capital
+  float fujiCx = mix(0.68, 0.77, isDesktop);
   float fujiDx = abs(fx - fujiCx);
   float slope = clamp(1.0 - fujiDx / 0.21, 0.0, 1.0);
-  float fujiCone = pow(slope, 1.35) * 0.215;
-  float craterDip = 0.005 * smoothstep(0.032, 0.0, fujiDx);
-  float fujiProfile = min(fujiCone, 0.168 - craterDip);
+  float fujiCone = pow(slope, 1.35) * 0.225;
+  float craterDip = 0.006 * smoothstep(0.034, 0.0, fujiDx);
+  float fujiProfile = min(fujiCone, 0.175 - craterDip);
   float wanoRidge = 0.032 + 0.020 * fbm(vec2(fx * 8.0 + 3.0, 4.2));
   float hWano = max(fujiProfile, wanoRidge);
 
-  // Ch 3: Crisp Drum Peaks cold alpine foothills in winter haze
+  // Ch 3: Drum Peaks cold alpine foothills in winter haze
   float hDrum = 0.044 + 0.026 * sin(fx * 5.2 + 1.1) + 0.020 * fbm(vec2(fx * 7.5, 5.2));
 
-  // Ch 4: Monumental Red Line wall stretching across the twilight night horizon
+  // Ch 4: Monumental sheer dark dull-crimson Red Line wall stretching across the far night horizon
   float mesaNoise = fbm(vec2(fx * 10.5, 9.4)) - 0.5;
-  float hCalm = 0.076 + 0.013 * smoothstep(-0.2, 0.2, mesaNoise);
+  float hCalm = 0.088 + 0.013 * smoothstep(-0.2, 0.2, mesaNoise);
 
   float farH =
     hDawn * uChapterWeights[0] +
@@ -154,13 +199,35 @@ vec3 paintFarHorizon(vec2 uv, vec3 sky, vec3 horizonMistColor, vec2 farParallax)
     float mask = smoothstep(farH + 0.005, farH - 0.004, fy);
     vec3 baseSil = mix(uSkyMid, uSkyTop, 0.35) * 0.62;
 
-    float snowLine = smoothstep(0.114, 0.148, fy) * step(fujiDx, 0.095);
-    vec3 fujiSnow = mix(uSkyHorizon, uSunColor * 0.90, 0.38);
-    baseSil = mix(baseSil, fujiSnow, snowLine * uChapterWeights[2] * 0.64);
+    // Mt. Colubo deep emerald-slate shadow tint in Dawn Coast
+    vec3 coluboTint = vec3(0.08, 0.25, 0.24);
+    baseSil = mix(baseSil, coluboTint, uChapterWeights[0] * smoothstep(0.02, 0.16, fy) * 0.55);
+
+    // Snow-capped Mt. Fujiyama summit in Wano golden-rose dusk
+    float snowLine = smoothstep(0.118, 0.152, fy) * step(fujiDx, 0.095);
+    vec3 fujiSnow = mix(uSkyHorizon, uSunColor * 0.92, 0.42);
+    baseSil = mix(baseSil, fujiSnow, snowLine * uChapterWeights[2] * 0.68);
+
+    // Monumental Red Line wall in dark dull-crimson basalt
+    vec3 redLineCol = vec3(0.24, 0.06, 0.09);
+    baseSil = mix(baseSil, redLineCol, uChapterWeights[4] * 0.85);
 
     float topFade = smoothstep(farH, farH - 0.026, fy);
-    vec3 farCol = mix(baseSil, horizonMistColor, 0.66 + topFade * 0.12);
-    sky = mix(sky, farCol, mask * 0.86);
+    float hazeMix = mix(0.64, 0.38, uChapterWeights[4]);
+    vec3 farCol = mix(baseSil, horizonMistColor, hazeMix + topFade * 0.12);
+    sky = mix(sky, farCol, mask * 0.88);
+  }
+
+  // Drum Peaks: Hiriluk's softly billowing pink cherry-blossom snow cloud above Drum Castle
+  if (uChapterWeights[3] > 0.005 && skyT > 0.24 && skyT < 0.84) {
+    float sakuraCx = mix(0.50, 0.68, isDesktop) + farParallax.x * 0.8;
+    vec2 sc = vec2((uv.x - sakuraCx) * uAspect / 0.34, (skyT - 0.54) / 0.155);
+    float scDist = length(sc);
+    float plumeDrift = fbm(vec2(uv.x * 6.5 - uTime * 0.012, skyT * 8.5 + uTime * 0.006));
+    float plumeMask = smoothstep(1.12, 0.22, scDist + (plumeDrift - 0.5) * 0.56);
+    float blossomSpark = smoothstep(0.42, 0.85, fbm(vec2(uv.x * 16.0, skyT * 18.0 + uTime * 0.01)));
+    vec3 hirilukPink = mix(vec3(0.92, 0.48, 0.66), vec3(1.22, 0.72, 0.86), blossomSpark);
+    sky = mix(sky, hirilukPink, plumeMask * 0.52 * uChapterWeights[3]);
   }
 
   // Water 7 & Drum Peaks faint distant high-altitude clouds
@@ -180,6 +247,8 @@ vec3 paintSingleIsland(
   sampler2D tex,
   float islandAspect,
   float panX,
+  float islandScale,
+  float extraHaze,
   float opacity,
   float storyIdx,
   vec2 uv,
@@ -197,7 +266,7 @@ vec3 paintSingleIsland(
   }
 
   vec2 islandUv;
-  vec4 sampled = sampleIslandSprite(tex, islandAspect, panX, uv, midParallax, islandUv);
+  vec4 sampled = sampleIslandSprite(tex, islandAspect, panX, islandScale, uv, midParallax, islandUv);
   float islandAlpha = sampled.a;
   vec3 result = skyBehind;
 
@@ -208,6 +277,7 @@ vec3 paintSingleIsland(
     tex,
     islandAspect,
     panX,
+    islandScale,
     uv + texelOffset,
     midParallax,
     dummyUv
@@ -217,29 +287,32 @@ vec3 paintSingleIsland(
     islandUv.x > 0.0 && islandUv.x < 1.0 &&
     islandUv.y > 0.0 && islandUv.y < 1.0;
 
-  // Water 7 Aqueduct Waterfalls (open arches x in [0.15, 0.85], y in [0.02, 0.35]) + Calm Belt arch mist
+  // Water 7 Aqueduct Waterfalls (open arches x in [0.25, 0.78], y in [0.06, 0.48]) + Calm Belt arch mist
   if (inIslandBox && islandAlpha < 0.55) {
-    vec2 upUv = vec2(islandUv.x, clamp(islandUv.y + 0.11, 0.0, 1.0));
+    vec2 upUv = vec2(islandUv.x, clamp(islandUv.y + 0.14, 0.0, 1.0));
     float overheadAlpha = textureLod(tex, upUv, 0.7).a;
     float archBase = (1.0 - smoothstep(0.08, 0.50, islandAlpha)) *
-      smoothstep(0.32, 0.78, overheadAlpha) *
-      step(0.15, islandUv.x) * step(islandUv.x, 0.85) *
-      step(0.015, islandUv.y);
+      smoothstep(0.32, 0.78, overheadAlpha);
 
     float wWater = clamp(1.0 - abs(storyIdx - 1.0), 0.0, 1.0);
-    if (archBase > 0.01 && wWater > 0.01 && islandUv.y < 0.36) {
-      float cascade = fbm(vec2(islandUv.x * 48.0, islandUv.y * 8.5 + uTime * 1.15));
-      float splashMist = smoothstep(0.10, 0.0, islandUv.y);
-      vec3 fallCol = mix(uWaterNear * 1.22, uSkyHorizon * 1.15, 0.60 + 0.28 * cascade);
-      float fallWeight = archBase * (0.36 + 0.38 * smoothstep(0.38, 0.82, cascade) + splashMist * 0.32);
-      result = mix(result, fallCol, clamp(fallWeight, 0.0, 0.84) * wWater * opacity);
+    if (
+      archBase > 0.01 &&
+      wWater > 0.01 &&
+      islandUv.x > 0.25 && islandUv.x < 0.78 &&
+      islandUv.y > 0.065 && islandUv.y < 0.48
+    ) {
+      float cascade = fbm(vec2(islandUv.x * 52.0, islandUv.y * 9.5 + uTime * 1.25));
+      float splashMist = smoothstep(0.14, 0.065, islandUv.y);
+      vec3 fallCol = mix(uWaterNear * 1.24, uSkyHorizon * 1.18, 0.62 + 0.28 * cascade);
+      float fallWeight = archBase * (0.38 + 0.40 * smoothstep(0.36, 0.80, cascade) + splashMist * 0.36);
+      result = mix(result, fallCol, clamp(fallWeight, 0.0, 0.88) * wWater * opacity);
     }
 
     float wArch = smoothstep(3.2, 3.9, storyIdx);
-    if (archBase > 0.01 && wArch > 0.01 && islandUv.y < 0.58) {
+    if (archBase > 0.01 && wArch > 0.01 && islandUv.y < 0.62 && islandUv.x > 0.24) {
       float driftMist = fbm(vec2(islandUv.x * 9.0 - uTime * 0.045, islandUv.y * 12.0));
-      vec3 mistGlow = mix(uHorizonHaze, vec3(0.48, 0.86, 0.94), 0.48);
-      result = mix(result, mistGlow, archBase * smoothstep(0.34, 0.78, driftMist) * 0.48 * wArch * opacity);
+      vec3 mistGlow = mix(uHorizonHaze, vec3(0.48, 0.86, 0.94), 0.50);
+      result = mix(result, mistGlow, archBase * smoothstep(0.32, 0.76, driftMist) * 0.50 * wArch * opacity);
     }
   }
 
@@ -256,65 +329,129 @@ vec3 paintSingleIsland(
     float canopyBand = smoothstep(0.28, 0.78, islandUv.y);
     paintedIsland *= 1.0 + (breezeShimmer - 0.5) * 0.06 * canopyBand;
 
-    // Directional colored sun/moon rim light along outer edges
+    // Directional ~1-cell climate-synced sun/moon rim light along outer silhouette edges
     float sunRim = clamp(islandAlpha - shiftedAlpha, 0.0, 1.0);
     float softEdge = smoothstep(0.92, 0.28, islandAlpha) * islandAlpha;
     float lunarBoost = mix(1.0, 1.48, smoothstep(3.2, 4.0, storyIdx));
-    paintedIsland += rimTint * sunRim * 0.52 + uSunColor * (sunRim * 0.34 * lunarBoost + softEdge * 0.10);
+    paintedIsland += rimTint * sunRim * 0.54 + uSunColor * (sunRim * 0.34 * lunarBoost + softEdge * 0.10);
 
-    // Ch 2: Warm glowing architectural lanterns inside Wano pagoda tiers [0.34..0.46, 0.44..0.72]
+    // Ch 2: Warm glowing architectural lanterns inside Wano Shogun castle keep [0.28..0.44, 0.47..0.75]
     float wWanoTower = clamp(1.0 - abs(storyIdx - 2.0), 0.0, 1.0);
-    if (cliffLanterns > 0.005 && wWanoTower > 0.01 && islandAlpha > 0.62) {
+    if (cliffLanterns > 0.005 && wWanoTower > 0.01 && islandAlpha > 0.68) {
       float inPagoda =
-        step(0.34, islandUv.x) * step(islandUv.x, 0.46) *
-        step(0.44, islandUv.y) * step(islandUv.y, 0.72);
+        step(0.28, islandUv.x) * step(islandUv.x, 0.44) *
+        step(0.47, islandUv.y) * step(islandUv.y, 0.75);
       if (inPagoda > 0.5) {
-        vec2 lanternGrid = vec2(islandUv.x * 26.0, islandUv.y * 16.0);
+        vec2 lanternGrid = vec2(islandUv.x * 34.0, islandUv.y * 22.0);
         vec2 cellId = floor(lanternGrid);
         float rnd = hash12(cellId + vec2(5.7, 11.3));
-        if (rnd > 0.56) {
+        if (rnd > 0.58) {
           vec2 center = vec2(0.35 + 0.3 * fract(rnd * 17.3), 0.35 + 0.3 * fract(rnd * 31.7));
           float distL = length(fract(lanternGrid) - center);
           float pulse = 0.82 + 0.18 * sin(uTime * (1.25 + rnd * 1.4) + rnd * 25.0);
-          float glow = exp(-distL * distL * 20.0) * pulse;
+          float glow = exp(-distL * distL * 24.0) * pulse;
           paintedIsland += vec3(2.20, 1.28, 0.48) * glow * cliffLanterns * lanternIntensity;
         }
       }
     }
 
-    // Gentle lower shoreline coastal mist & chapter crossfade mist
-    float baseMist = smoothstep(0.20, 0.0, islandUv.y);
-    float transitMist = (1.0 - opacity) * 0.55 + uTransitionMist * 0.38;
-    paintedIsland = mix(paintedIsland, horizonMistColor, clamp(baseMist * 0.34 + transitMist, 0.0, 0.76));
+    // Gentle lower shoreline coastal mist, distant horizon haze & chapter crossfade mist
+    float baseMist = smoothstep(0.18, 0.0, islandUv.y);
+    float transitMist = (1.0 - opacity) * 0.48 + uTransitionMist * 0.36;
+    float mistBlend = clamp(max(baseMist * 0.32 + transitMist, extraHaze), 0.0, 0.88);
+    paintedIsland = mix(paintedIsland, horizonMistColor, mistBlend);
 
     float maskWeight = smoothstep(0.02, 0.84, islandAlpha) * opacity;
     result = mix(result, paintedIsland, maskWeight);
   }
 
-  // Ch 0: Harbor Pier Beacon on island-dawn right pier bollard (0.942, 0.082)
+  // Ch 0: Animated 4-blade Wooden Windmill Rotor on Foosha tower hub (0.448, 0.785)
   float wDawn = clamp(1.0 - abs(storyIdx - 0.0), 0.0, 1.0);
-  if (inIslandBox && wDawn > 0.01) {
-    vec2 pierDelta = vec2((islandUv.x - 0.942) * islandAspect, islandUv.y - 0.082);
+  if (inIslandBox && wDawn > 0.01 && islandScale > 0.65) {
+    vec2 wmDelta = vec2((islandUv.x - 0.448) * islandAspect, islandUv.y - 0.785);
+    float bladeMask;
+    float isTimber;
+    evalWindmillRotor(wmDelta, uTime * 0.48, bladeMask, isTimber);
+    if (bladeMask > 0.01) {
+      vec3 timberCol = mix(uIslandShadowA * 1.35, vec3(0.38, 0.21, 0.10), 0.68);
+      vec3 sailCol = mix(vec3(0.95, 0.88, 0.72), uSunColor * 0.86, 0.22);
+      vec3 bladeCol = mix(sailCol, timberCol, isTimber);
+      bladeCol = mix(bladeCol, horizonMistColor, clamp(extraHaze, 0.0, 0.82));
+      result = mix(result, bladeCol, bladeMask * wDawn * opacity);
+    }
+
+    // Harbor Pier Beacon on island-dawn right pier bollard (0.962, 0.068)
+    vec2 pierDelta = vec2((islandUv.x - 0.962) * islandAspect, islandUv.y - 0.068);
     float pierDist = length(pierDelta);
     float beaconPulse = 0.82 + 0.18 * sin(uTime * 1.35);
-    float beaconGlow = exp(-pierDist * pierDist * 260.0) + exp(-pierDist * pierDist * 45.0) * 0.42;
-    result += vec3(2.25, 1.44, 0.52) * beaconGlow * beaconPulse * wDawn * lanternIntensity * opacity;
+    float beaconGlow = exp(-pierDist * pierDist * 300.0) + exp(-pierDist * pierDist * 52.0) * 0.40;
+    result += vec3(2.25, 1.44, 0.52) * beaconGlow * beaconPulse * wDawn * lanternIntensity * opacity * (1.0 - extraHaze * 0.8);
   }
 
-  // Ch 2: Flanking Torii Shrine Lanterns on island-sakura right promontory (0.718, 0.215) & (0.792, 0.205)
+  // Ch 1: Water 7 Summit Fountain Plume (0.514, 0.928) & Puffing Tom Sea Train on elevated viaduct
+  float wTrain = clamp(1.0 - abs(storyIdx - 1.0), 0.0, 1.0);
+  if (inIslandBox && wTrain > 0.01) {
+    vec2 fDelta = vec2((islandUv.x - 0.514) * islandAspect, islandUv.y - 0.905);
+    if (abs(fDelta.x) < 0.09 && fDelta.y > -0.14 && fDelta.y < 0.085) {
+      float sprayArc = exp(-(fDelta.x * fDelta.x) * 1400.0) * smoothstep(-0.02, 0.03, fDelta.y) * smoothstep(0.08, 0.02, fDelta.y);
+      float cascadeDrop = exp(-pow(abs(fDelta.x) - 0.024, 2.0) * 3200.0) * smoothstep(-0.14, -0.04, fDelta.y) * smoothstep(0.035, -0.02, fDelta.y);
+      float sprayShimmer = fbm(vec2(fDelta.x * 95.0, fDelta.y * 42.0 - uTime * 2.2));
+      float fountainMask = (sprayArc + cascadeDrop * 0.78) * (0.45 + 0.55 * sprayShimmer);
+      vec3 sprayCol = mix(uSkyHorizon * 1.12, vec3(1.18, 1.28, 1.34), 0.55);
+      result = mix(result, sprayCol, clamp(fountainMask * 0.75, 0.0, 0.85) * wTrain * opacity * (1.0 - extraHaze * 0.85));
+    }
+  }
+
+  if (wTrain > 0.01 && uv.y > uHorizonY && uv.y < uHorizonY + 0.040 && islandScale > 0.65) {
+    float viaductY = uHorizonY + 0.0082;
+    float trackSpan = smoothstep(0.36, 0.42, uv.x) * smoothstep(0.97, 0.92, uv.x);
+    float railBand = (1.0 - smoothstep(0.0010, 0.0022, abs(uv.y - viaductY))) * trackSpan;
+    float pierPillars = step(0.84, cos((uv.x - midParallax.x * 0.35) * 160.0)) *
+      step(uHorizonY, uv.y) * step(uv.y, viaductY) * trackSpan;
+    vec3 viaductCol = mix(uIslandShadowA, uWaterFar, 0.32);
+    result = mix(result, viaductCol, clamp(max(railBand * 0.88, pierPillars * 0.72), 0.0, 0.88) * wTrain * opacity * (1.0 - extraHaze));
+
+    float trainHeadX = mix(0.42, 0.94, fract(uTime * 0.016 + 0.15)) + panX * 0.35 + midParallax.x * 0.5;
+    float trainEdgeFade = smoothstep(0.38, 0.47, trainHeadX) * smoothstep(0.96, 0.88, trainHeadX);
+
+    float trainLights = 0.0;
+    for (int k = 0; k < 4; k++) {
+      float fk = float(k);
+      vec2 lc = vec2((uv.x - (trainHeadX - fk * 0.016)) * uAspect, uv.y - (viaductY + 0.0038));
+      trainLights += exp(-dot(lc, lc) * 9500.0);
+    }
+
+    float steamPuffs = 0.0;
+    for (int p = 0; p < 3; p++) {
+      float fp = float(p);
+      float drift = fract(uTime * 0.28 + fp * 0.33);
+      vec2 sp = vec2(
+        (uv.x - (trainHeadX - 0.008 - drift * 0.044)) * uAspect,
+        uv.y - (viaductY + 0.009 + drift * 0.015)
+      );
+      steamPuffs += exp(-dot(sp, sp) * 7200.0) * (1.0 - drift) * 0.55;
+    }
+
+    vec3 trainLightCol = vec3(1.88, 1.28, 0.58);
+    vec3 steamCol = mix(horizonMistColor, vec3(1.0), 0.65);
+    result += trainLightCol * trainLights * 0.80 * wTrain * trainEdgeFade * opacity * (1.0 - extraHaze);
+    result = mix(result, steamCol, clamp(steamPuffs * 0.65, 0.0, 0.6) * wTrain * trainEdgeFade * opacity * (1.0 - extraHaze));
+  }
+
+  // Ch 2: Flanking Torii Shrine Lanterns on Flower Capital right spit (0.735, 0.095) & (0.860, 0.092)
   float wWano = clamp(1.0 - abs(storyIdx - 2.0), 0.0, 1.0);
-  if (inIslandBox && cliffLanterns > 0.005 && wWano > 0.01) {
-    vec2 toriiL = vec2((islandUv.x - 0.718) * islandAspect, islandUv.y - 0.215);
-    vec2 toriiR = vec2((islandUv.x - 0.792) * islandAspect, islandUv.y - 0.205);
+  if (inIslandBox && cliffLanterns > 0.005 && wWano > 0.01 && islandScale > 0.65) {
+    vec2 toriiL = vec2((islandUv.x - 0.735) * islandAspect, islandUv.y - 0.095);
+    vec2 toriiR = vec2((islandUv.x - 0.860) * islandAspect, islandUv.y - 0.092);
     float pulseL = 0.84 + 0.16 * sin(uTime * 1.4 + 0.8);
     float pulseR = 0.84 + 0.16 * sin(uTime * 1.3 + 3.1);
-    float gL = (exp(-dot(toriiL, toriiL) * 260.0) + exp(-dot(toriiL, toriiL) * 46.0) * 0.36) * pulseL;
-    float gR = (exp(-dot(toriiR, toriiR) * 260.0) + exp(-dot(toriiR, toriiR) * 46.0) * 0.36) * pulseR;
-    result += vec3(2.22, 1.30, 0.52) * (gL + gR) * cliffLanterns * lanternIntensity * wWano * opacity;
+    float gL = (exp(-dot(toriiL, toriiL) * 290.0) + exp(-dot(toriiL, toriiL) * 48.0) * 0.34) * pulseL;
+    float gR = (exp(-dot(toriiR, toriiR) * 290.0) + exp(-dot(toriiR, toriiR) * 48.0) * 0.34) * pulseR;
+    result += vec3(2.22, 1.30, 0.52) * (gL + gR) * cliffLanterns * lanternIntensity * wWano * opacity * (1.0 - extraHaze);
   }
 
   // Ch 0: 3 peaceful gliding News Coo gulls above upper sky
-  if (wDawn > 0.01 && uv.y > uHorizonY + 0.13 && islandAlpha < 0.15) {
+  if (wDawn > 0.01 && uv.y > uHorizonY + 0.13 && islandAlpha < 0.15 && islandScale > 0.65) {
     for (int i = 0; i < 3; i++) {
       float fi = float(i);
       vec2 bCenter = vec2(
@@ -333,48 +470,30 @@ vec3 paintSingleIsland(
     }
   }
 
-  // Ch 1: Distant Puffing Tom sea train gliding smoothly along Water 7 horizon
-  float wTrain = clamp(1.0 - abs(storyIdx - 1.0), 0.0, 1.0);
-  if (wTrain > 0.01 && uv.y > uHorizonY && uv.y < uHorizonY + 0.036) {
-    float trainHeadX = mix(0.42, 0.94, fract(uTime * 0.016 + 0.15)) + panX * 0.35 + midParallax.x * 0.5;
-    float trainEdgeFade = smoothstep(0.38, 0.47, trainHeadX) * smoothstep(0.96, 0.88, trainHeadX);
-
-    float trainLights = 0.0;
-    for (int k = 0; k < 4; k++) {
-      float fk = float(k);
-      vec2 lc = vec2((uv.x - (trainHeadX - fk * 0.016)) * uAspect, uv.y - (uHorizonY + 0.011));
-      trainLights += exp(-dot(lc, lc) * 9500.0);
-    }
-
-    float steamPuffs = 0.0;
-    for (int p = 0; p < 3; p++) {
-      float fp = float(p);
-      float drift = fract(uTime * 0.28 + fp * 0.33);
-      vec2 sp = vec2(
-        (uv.x - (trainHeadX - 0.008 - drift * 0.044)) * uAspect,
-        uv.y - (uHorizonY + 0.016 + drift * 0.014)
-      );
-      steamPuffs += exp(-dot(sp, sp) * 7200.0) * (1.0 - drift) * 0.55;
-    }
-
-    vec3 trainLightCol = vec3(1.88, 1.28, 0.58);
-    vec3 steamCol = mix(horizonMistColor, vec3(1.0), 0.65);
-    result += trainLightCol * trainLights * 0.78 * wTrain * trainEdgeFade * opacity;
-    result = mix(result, steamCol, clamp(steamPuffs * 0.65, 0.0, 0.6) * wTrain * trainEdgeFade * opacity);
-  }
-
-  // Ch 3: Delicate pinpoint Drum Castle summit lantern (0.5509, 0.8717) + cold alpine ridge mist
+  // Ch 3: Single crisp pinpoint Drum Castle summit window (0.506, 0.782) + cold alpine ridge mist
   float wDrum = clamp(1.0 - abs(storyIdx - 3.0), 0.0, 1.0);
   if (inIslandBox && wDrum > 0.01) {
-    vec2 castleDelta = vec2((islandUv.x - 0.5509) * islandAspect, islandUv.y - 0.8717);
+    vec2 castleDelta = vec2((islandUv.x - 0.506) * islandAspect, islandUv.y - 0.782);
     float castleDist = length(castleDelta);
     float castlePulse = 0.88 + 0.12 * sin(uTime * 1.45);
-    float castleGlow = exp(-castleDist * castleDist * 2800.0) + exp(-castleDist * castleDist * 320.0) * 0.18;
-    result += vec3(1.55, 1.12, 0.56) * castleGlow * castlePulse * wDrum * lanternIntensity * opacity;
+    float castleGlow = exp(-castleDist * castleDist * 4800.0) + exp(-castleDist * castleDist * 420.0) * 0.16;
+    result += vec3(1.62, 1.14, 0.54) * castleGlow * castlePulse * wDrum * lanternIntensity * opacity * (1.0 - extraHaze * 0.8);
 
     float ridgeMist = fbm(vec2(islandUv.x * 11.0 - uTime * 0.032, islandUv.y * 8.0)) *
       smoothstep(0.0, 0.25, islandUv.y) * smoothstep(0.58, 0.18, islandUv.y);
     result = mix(result, mix(uHorizonHaze, vec3(0.86, 0.94, 1.0), 0.55), ridgeMist * 0.20 * wDrum * opacity);
+  }
+
+  // Ch 4: Two tiny pinpoint glinting Sea King eyes (0.145, 0.796) & (0.128, 0.810) inside head silhouette
+  float wCalm = smoothstep(3.2, 3.9, storyIdx);
+  if (inIslandBox && wCalm > 0.01 && islandAlpha > 0.60) {
+    vec2 eye1 = vec2((islandUv.x - 0.145) * islandAspect, islandUv.y - 0.796);
+    vec2 eye2 = vec2((islandUv.x - 0.128) * islandAspect, islandUv.y - 0.810);
+    float glintCycle = 0.24 + 0.76 * pow(0.5 + 0.5 * sin(uTime * 0.85), 4.0);
+    float gE1 = exp(-dot(eye1, eye1) * 5400.0) + exp(-dot(eye1, eye1) * 620.0) * 0.20;
+    float gE2 = (exp(-dot(eye2, eye2) * 6200.0) + exp(-dot(eye2, eye2) * 720.0) * 0.16) * 0.85;
+    vec3 eyeCol = vec3(1.92, 1.48, 0.56);
+    result += eyeCol * (gE1 + gE2) * glintCycle * wCalm * opacity * (1.0 - extraHaze * 0.8);
   }
 
   return result;
@@ -491,29 +610,14 @@ vec3 sampleSkyAndIsland(vec2 uv, vec2 sunPos, vec3 horizonMistColor) {
   float mistDrift = 0.72 + 0.28 * fbm(vec2(uv.x * 5.5 - uTime * 0.018, uv.y * 22.0));
   sky = mix(sky, horizonMistColor, clamp((horizonHaze * 0.38 + horizonHaze * uTransitionMist * 0.95) * mistDrift, 0.0, 0.76));
 
-  // Layer 2: Full-Color Story Island(s) + Animated Landmark Life
-  sky = paintSingleIsland(
-    uIslandTexA,
-    uIslandAspectA,
-    uIslandPanA,
-    uIslandOpacityA,
-    uChapterIndexA,
-    uv,
-    sunPos,
-    midParallax,
-    uIslandHighlightA,
-    uRimTintA,
-    uCliffLanternsA,
-    uLanternIntensityA,
-    horizonMistColor,
-    sky
-  );
-
-  if (uClimateBlend > 0.001 && uIslandOpacityB > 0.005) {
+  // Layer 2: Approaching Horizon Preview / Incoming Island (behind current island), then Current Island
+  if (uIslandOpacityB > 0.005) {
     sky = paintSingleIsland(
       uIslandTexB,
       uIslandAspectB,
       uIslandPanB,
+      uIslandScaleB,
+      uIslandExtraHazeB,
       uIslandOpacityB,
       uChapterIndexB,
       uv,
@@ -527,6 +631,25 @@ vec3 sampleSkyAndIsland(vec2 uv, vec2 sunPos, vec3 horizonMistColor) {
       sky
     );
   }
+
+  sky = paintSingleIsland(
+    uIslandTexA,
+    uIslandAspectA,
+    uIslandPanA,
+    1.0,
+    0.0,
+    uIslandOpacityA,
+    uChapterIndexA,
+    uv,
+    sunPos,
+    midParallax,
+    uIslandHighlightA,
+    uRimTintA,
+    uCliffLanternsA,
+    uLanternIntensityA,
+    horizonMistColor,
+    sky
+  );
 
   return sky;
 }

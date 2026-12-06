@@ -119,7 +119,7 @@ export function createContactSection(
   const trustNote = document.createElement('p');
   trustNote.className = 'ink-secondary pt-0.5 font-mono text-xs';
   trustNote.textContent =
-    'Typically replies within 24 hours · Based in India, open to relocation/remote';
+    'Typically replies within 24 hours · New Delhi, India — open to relocation & remote';
 
   actionStack.append(emailCta, utilityGrid, trustNote);
 
