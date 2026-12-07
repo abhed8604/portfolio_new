@@ -12,7 +12,7 @@ export type SpriteKey =
   | 'islandSakura'
   | 'islandCanals'
   | 'islandDrum'
-  | 'islandCalmBelt'
+  | 'islandArches'
   | 'fgDawn'
   | 'fgSakura'
   | 'fgCanals'
@@ -24,7 +24,7 @@ export interface SceneTextures {
   readonly islandSakura: SpriteTexture;
   readonly islandCanals: SpriteTexture;
   readonly islandDrum: SpriteTexture;
-  readonly islandCalmBelt: SpriteTexture;
+  readonly islandArches: SpriteTexture;
   readonly fgDawn: SpriteTexture;
   readonly fgSakura: SpriteTexture;
   readonly fgCanals: SpriteTexture;
@@ -71,7 +71,7 @@ const SPRITE_MANIFEST: ReadonlyArray<{
     url: '/assets/island-sakura.png',
     flushBottom: true,
     floodBottomEdge: false,
-    keyEnclosedWhites: true,
+    keyEnclosedWhites: false,
   },
   {
     key: 'islandCanals',
@@ -88,8 +88,8 @@ const SPRITE_MANIFEST: ReadonlyArray<{
     keyEnclosedWhites: false,
   },
   {
-    key: 'islandCalmBelt',
-    url: '/assets/island-calmbelt.png',
+    key: 'islandArches',
+    url: '/assets/island-arches.png',
     flushBottom: true,
     floodBottomEdge: false,
     keyEnclosedWhites: true,
@@ -538,7 +538,7 @@ export async function loadSceneTextures(
     islandSakura: map.islandSakura,
     islandCanals: map.islandCanals,
     islandDrum: map.islandDrum,
-    islandCalmBelt: map.islandCalmBelt,
+    islandArches: map.islandArches,
     fgDawn: map.fgDawn,
     fgSakura: map.fgSakura,
     fgCanals: map.fgCanals,
@@ -548,7 +548,7 @@ export async function loadSceneTextures(
       map.islandCanals,
       map.islandSakura,
       map.islandDrum,
-      map.islandCalmBelt,
+      map.islandArches,
     ],
     foregrounds: [map.fgDawn, map.fgCanals, map.fgSakura, map.fgDrum],
     dispose() {

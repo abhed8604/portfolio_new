@@ -76,7 +76,6 @@ export function createChapterController(
   let evalPrimary: ClimateIndex = 0;
   let evalSecondary: ClimateIndex = 0;
   let evalBlend = 0;
-  let evalPreview = 0;
   let evalDominant: ClimateIndex = 0;
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,19 +126,11 @@ export function createChapterController(
     return 0;
   }
 
-  function computeSegmentPreview(startY: number, endY: number, probeY: number): number {
-    const span = Math.max(1, endY - startY);
-    const previewStart = startY + span * 0.75;
-    if (probeY <= previewStart) return 0;
-    return smootherstep(previewStart, endY, probeY);
-  }
-
   function evaluateClimateProbe(y: number): void {
     if (y <= 24) {
       evalPrimary = 0;
       evalSecondary = 0;
       evalBlend = 0;
-      evalPreview = 0;
       return;
     }
 
@@ -148,7 +139,6 @@ export function createChapterController(
       evalPrimary = 4;
       evalSecondary = 4;
       evalBlend = 0;
-      evalPreview = 0;
       return;
     }
 
@@ -157,47 +147,38 @@ export function createChapterController(
       evalPrimary = 0;
       evalSecondary = 0;
       evalBlend = 0;
-      evalPreview = computeSegmentPreview(24 + vh * 0.52, trans0Start, probeY);
     } else if (probeY < trans0End) {
       evalPrimary = 0;
       evalSecondary = 1;
       evalBlend = smootherstep(trans0Start, trans0End, probeY);
-      evalPreview = 1;
     } else if (probeY <= trans1Start) {
       evalPrimary = 1;
       evalSecondary = 1;
       evalBlend = 0;
-      evalPreview = computeSegmentPreview(trans0End, trans1Start, probeY);
     } else if (probeY < trans1End) {
       evalPrimary = 1;
       evalSecondary = 2;
       evalBlend = smootherstep(trans1Start, trans1End, probeY);
-      evalPreview = 1;
     } else if (probeY <= trans2Start) {
       evalPrimary = 2;
       evalSecondary = 2;
       evalBlend = 0;
-      evalPreview = computeSegmentPreview(trans1End, trans2Start, probeY);
     } else if (probeY < trans2End) {
       evalPrimary = 2;
       evalSecondary = 3;
       evalBlend = smootherstep(trans2Start, trans2End, probeY);
-      evalPreview = 1;
     } else if (probeY <= trans3Start) {
       evalPrimary = 3;
       evalSecondary = 3;
       evalBlend = 0;
-      evalPreview = computeSegmentPreview(trans2End, trans3Start, probeY);
     } else if (probeY < trans3End) {
       evalPrimary = 3;
       evalSecondary = 4;
       evalBlend = smootherstep(trans3Start, trans3End, probeY);
-      evalPreview = 1;
     } else {
       evalPrimary = 4;
       evalSecondary = 4;
       evalBlend = 0;
-      evalPreview = 0;
     }
   }
 
@@ -216,7 +197,6 @@ export function createChapterController(
     needleAngleDeg = clamp(baseHeading + scrollKick, -68, 68);
 
     engine.setScrollProgress(scrollProgress);
-    engine.setHorizonPreview(evalPreview);
     engine.setClimateState(evalPrimary, evalSecondary, evalBlend);
 
     const nextNavId = CHAPTERS[evalDominant].sectionId;

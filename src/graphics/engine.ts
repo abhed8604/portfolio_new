@@ -75,10 +75,8 @@ interface SceneBgUniforms {
   readonly uIslandAspectB: WebGLUniformLocation | null;
   readonly uIslandPanA: WebGLUniformLocation | null;
   readonly uIslandPanB: WebGLUniformLocation | null;
-  readonly uIslandScaleB: WebGLUniformLocation | null;
   readonly uIslandOpacityA: WebGLUniformLocation | null;
   readonly uIslandOpacityB: WebGLUniformLocation | null;
-  readonly uIslandExtraHazeB: WebGLUniformLocation | null;
   readonly uClimateBlend: WebGLUniformLocation | null;
 }
 
@@ -335,10 +333,8 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIslandAspectB: gl.getUniformLocation(sceneBgProgram, 'uIslandAspectB'),
     uIslandPanA: gl.getUniformLocation(sceneBgProgram, 'uIslandPanA'),
     uIslandPanB: gl.getUniformLocation(sceneBgProgram, 'uIslandPanB'),
-    uIslandScaleB: gl.getUniformLocation(sceneBgProgram, 'uIslandScaleB'),
     uIslandOpacityA: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityA'),
     uIslandOpacityB: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityB'),
-    uIslandExtraHazeB: gl.getUniformLocation(sceneBgProgram, 'uIslandExtraHazeB'),
     uClimateBlend: gl.getUniformLocation(sceneBgProgram, 'uClimateBlend'),
   };
 
@@ -435,7 +431,6 @@ export class DotMatrixEngine {
   private climateA: ClimateIndex;
   private climateB: ClimateIndex;
   private climateBlend = 0;
-  private horizonPreview = 0;
   private scrollProgress = 0;
   private readonly activeClimate: MutableClimateState = createMutableClimateState();
 
@@ -573,17 +568,6 @@ export class DotMatrixEngine {
 
   setScrollProgress(progress: number): void {
     this.scrollProgress = Math.min(1, Math.max(0, progress));
-  }
-
-  setHorizonPreview(preview: number): void {
-    const clamped = Math.min(1, Math.max(0, preview));
-    if (Math.abs(this.horizonPreview - clamped) < 0.001) {
-      return;
-    }
-    this.horizonPreview = clamped;
-    if (!this.motionEnabled) {
-      this.renderFrame(STATIC_REDUCED_TIME);
-    }
   }
 
   setUiScrim(value: number): void {
@@ -751,20 +735,13 @@ export class DotMatrixEngine {
     const isMobilePortrait = this.cssW < 768 && this.cssH >= this.cssW;
     const horizonY = isMobilePortrait ? 0.36 : TUNING.horizonY;
     const c = this.activeClimate;
-    const blend = this.climateBlend;
-    const hasCrossfade = blend > 0.001;
-    const preview = !hasCrossfade && this.climateA < 4 ? this.horizonPreview : 0;
-    const previewActive = preview > 0.005;
-    const texIdxB = hasCrossfade
-      ? this.climateB
-      : ((previewActive ? Math.min(4, this.climateA + 1) : this.climateB) as ClimateIndex);
-
     const presetA = CLIMATES[this.climateA];
-    const presetB = CLIMATES[texIdxB];
+    const presetB = CLIMATES[this.climateB];
     const islandA = g.textures.islands[this.climateA];
-    const islandB = g.textures.islands[texIdxB];
+    const islandB = g.textures.islands[this.climateB];
 
     // Single-eased quintic blend from chapter controller keeps all layers in phase
+    const blend = this.climateBlend;
     const transitionMist = Math.sin(Math.PI * blend) * 0.36;
 
     this.chapterWeightsVec[0] = 0;
@@ -775,25 +752,10 @@ export class DotMatrixEngine {
     this.chapterWeightsVec[this.climateA] += 1 - blend;
     this.chapterWeightsVec[this.climateB] += blend;
 
-    const panA = -0.58 * blend;
-    const opacityA = 1 - smoothstep(0.28, 0.88, blend);
-
-    let panB = 0;
-    let scaleB = 1;
-    let opacityB = 0;
-    let extraHazeB = 0;
-
-    if (hasCrossfade) {
-      panB = 0.22 * (1 - blend);
-      scaleB = 0.42 + 0.58 * blend;
-      opacityB = 0.34 + 0.66 * smoothstep(0, 0.72, blend);
-      extraHazeB = 0.68 * (1 - smoothstep(0, 0.75, blend));
-    } else if (previewActive) {
-      panB = 0.22;
-      scaleB = 0.30 + 0.12 * preview;
-      opacityB = 0.34 * preview;
-      extraHazeB = 0.84 - 0.16 * preview;
-    }
+    const panA = -0.62 * blend;
+    const panB = 0.62 * (1 - blend);
+    const opacityA = 1 - smoothstep(0.32, 0.90, blend);
+    const opacityB = blend > 0.001 ? smoothstep(0.10, 0.68, blend) : 0;
 
     // Pass 1A: Layers 0-5 (Sky gradient, stars/moon/aurora, clouds, far horizon, full-color islands, ocean)
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.scene.fbo);
@@ -833,7 +795,7 @@ export class DotMatrixEngine {
     gl.uniform3fv(bg.uRimTintB, presetB.rimTint);
     gl.uniform1f(bg.uCliffLanternsB, presetB.cliffLanterns);
     gl.uniform1f(bg.uLanternIntensityB, presetB.lanternIntensity);
-    gl.uniform1f(bg.uChapterIndexB, texIdxB);
+    gl.uniform1f(bg.uChapterIndexB, this.climateB);
 
     gl.uniform3fv(bg.uSunColor, c.sunColor);
     gl.uniform2fv(bg.uSunPos, c.sunPos);
@@ -852,9 +814,7 @@ export class DotMatrixEngine {
     gl.uniform1i(bg.uIslandTexB, 1);
     gl.uniform1f(bg.uIslandAspectB, islandB.aspect);
     gl.uniform1f(bg.uIslandPanB, panB);
-    gl.uniform1f(bg.uIslandScaleB, scaleB);
     gl.uniform1f(bg.uIslandOpacityB, opacityB);
-    gl.uniform1f(bg.uIslandExtraHazeB, extraHazeB);
     gl.uniform1f(bg.uClimateBlend, this.climateBlend);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);

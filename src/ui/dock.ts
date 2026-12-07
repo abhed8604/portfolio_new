@@ -198,7 +198,7 @@ export function createDock(options: DockOptions): DockHandle {
   mobileTitleCol.className = 'min-w-0 flex-1';
 
   const mobileTitleRow = document.createElement('div');
-  mobileTitleRow.className = 'flex items-center gap-1 max-[359px]:hidden';
+  mobileTitleRow.className = 'flex items-center gap-1';
 
   const mobileSeaTitle = document.createElement('span');
   mobileSeaTitle.className =
@@ -208,14 +208,14 @@ export function createDock(options: DockOptions): DockHandle {
   const sheetChevron = chevronUpIcon('h-3.5 w-3.5 shrink-0 text-[#C4BEB2] transition-transform duration-200');
   mobileTitleRow.append(mobileSeaTitle, sheetChevron);
 
-  // 5-segment chapter progress indicator directly beneath active sea title (collapsing to 5 diamonds < 360px)
+  // 5-segment chapter progress indicator directly beneath active sea title
   const segmentRow = document.createElement('div');
   segmentRow.setAttribute('aria-hidden', 'true');
-  segmentRow.className = 'mt-1.5 flex items-center gap-1 pr-2 max-[359px]:mt-0 max-[359px]:justify-between max-[359px]:pr-1';
+  segmentRow.className = 'mt-1.5 flex items-center gap-1 pr-2';
   const mobileSegments: HTMLSpanElement[] = [];
   for (let i = 0; i < CHAPTERS.length; i++) {
     const seg = document.createElement('span');
-    seg.className = 'h-[3px] flex-1 rounded-full transition-all duration-200 max-[359px]:h-2 max-[359px]:w-2 max-[359px]:flex-none max-[359px]:rotate-45 max-[359px]:rounded-none';
+    seg.className = 'h-[3px] flex-1 rounded-full transition-all duration-200';
     segmentRow.append(seg);
     mobileSegments.push(seg);
   }
@@ -460,14 +460,12 @@ export function createDock(options: DockOptions): DockHandle {
       }
     });
 
-    // Mobile 5-segment bar + sheet items (collapsing to 5 crisp diamonds below 360px)
+    // Mobile 5-segment bar + sheet items
     mobileSegments.forEach((seg, idx) => {
       if (idx === chapter) {
-        seg.className =
-          'accent-dot h-[3px] flex-1 rounded-full transition-all duration-200 max-[359px]:h-2 max-[359px]:w-2 max-[359px]:flex-none max-[359px]:rotate-45 max-[359px]:rounded-none max-[359px]:shadow-[0_0_8px_var(--accent)]';
+        seg.className = 'accent-dot h-[3px] flex-1 rounded-full transition-all duration-200';
       } else {
-        seg.className =
-          'h-[3px] flex-1 rounded-full bg-[rgba(244,240,230,0.18)] transition-all duration-200 max-[359px]:h-2 max-[359px]:w-2 max-[359px]:flex-none max-[359px]:rotate-45 max-[359px]:rounded-none';
+        seg.className = 'h-[3px] flex-1 rounded-full bg-[rgba(244,240,230,0.18)] transition-all duration-200';
       }
     });
 
