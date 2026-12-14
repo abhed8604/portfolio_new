@@ -32,20 +32,27 @@ function smootherstep(edge0: number, edge1: number, x: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-function getDocumentOffsetTop(el: HTMLElement | null | undefined): number {
-  if (!el) return 0;
-  return el.getBoundingClientRect().top + window.scrollY;
+function getLayoutSafeClearances(): { topSafe: number; bottomSafe: number } {
+  const layout = document.documentElement.dataset.layout;
+  if (layout === 'mobile-landscape') {
+    return { topSafe: 44, bottomSafe: 48 };
+  }
+  if (layout === 'mobile-portrait' || window.innerWidth < 768) {
+    return { topSafe: 60, bottomSafe: 84 };
+  }
+  return { topSafe: 68, bottomSafe: 80 };
 }
 
 export function createChapterController(
   options: ChapterControllerOptions,
 ): ScrollChapterController {
-  const { sections, headerEl, observeTarget, engine, onChapterChange } = options;
+  const { sections, observeTarget, engine, onChapterChange } = options;
 
-  let sec1Top = 100;
-  let sec2Top = 200;
-  let sec3Top = 300;
-  let sec4Top = 400;
+  let anchor0 = 0;
+  let anchor1 = 200;
+  let anchor2 = 400;
+  let anchor3 = 600;
+  let anchor4 = 800;
 
   let trans0Start = 50;
   let trans0End = 100;
@@ -64,6 +71,8 @@ export function createChapterController(
   let velocity = 0;
   let activeChapter: ClimateIndex = 0;
   let activeNavId: NavSectionId = CHAPTERS[0].sectionId;
+  let pinnedChapter: ClimateIndex | null = null;
+  let pinClearTimer: number | null = null;
   let scrollProgress = 0;
   let needleAngleDeg = -36;
   let rafId: number | null = null;
@@ -81,35 +90,65 @@ export function createChapterController(
   const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
   let pointerListenerActive = false;
 
+  function getTargetScrollY(index: number): number {
+    if (index <= 0) return 0;
+    const section = sections[index];
+    if (!section) return maxScroll;
+
+    const body = section.querySelector<HTMLElement>('[data-chapter-body]') ?? section;
+    const bodyRect = body.getBoundingClientRect();
+    const bodyTop = window.scrollY + bodyRect.top;
+    const bodyH = bodyRect.height;
+
+    const { topSafe, bottomSafe } = getLayoutSafeClearances();
+    const vh = Math.max(1, window.innerHeight);
+    const safeH = Math.max(140, vh - topSafe - bottomSafe);
+    const scrollMax = Math.max(0, document.documentElement.scrollHeight - vh);
+
+    if (index === sections.length - 1) {
+      const footerEl = section.querySelector<HTMLElement>('footer');
+      const contentBottom = window.scrollY + (footerEl ?? body).getBoundingClientRect().bottom;
+      return contentBottom - bodyTop <= safeH
+        ? scrollMax
+        : Math.min(scrollMax, Math.max(0, Math.round(bodyTop - topSafe - 12)));
+    }
+
+    const rawY =
+      bodyH <= safeH
+        ? bodyTop - topSafe - Math.round((safeH - bodyH) * 0.38)
+        : bodyTop - topSafe - 12;
+
+    return Math.max(0, Math.min(scrollMax, Math.round(rawY)));
+  }
+
   function measure(): void {
     const vh = Math.max(1, window.innerHeight);
     docHeight = Math.max(vh, document.documentElement.scrollHeight);
     maxScroll = Math.max(1, docHeight - vh);
 
-    sec1Top = Math.max(120, getDocumentOffsetTop(sections[1]));
-    sec2Top = Math.max(sec1Top + 120, getDocumentOffsetTop(sections[2]));
-    sec3Top = Math.max(sec2Top + 120, getDocumentOffsetTop(sections[3]));
-    sec4Top = Math.max(sec3Top + 120, getDocumentOffsetTop(sections[4]));
+    anchor0 = 0;
+    anchor1 = Math.max(anchor0 + 24, getTargetScrollY(1));
+    anchor2 = Math.max(anchor1 + 24, getTargetScrollY(2));
+    anchor3 = Math.max(anchor2 + 24, getTargetScrollY(3));
+    anchor4 = Math.max(anchor3 + 24, getTargetScrollY(4));
 
-    // Wide atmospheric crossfade window (~340px) while active UI chapter snaps at midpoint
-    const lead = Math.min(vh * 0.28, 240);
-    const tail = Math.min(vh * 0.12, 100);
-    const maxProbe = maxScroll + vh * 0.52;
+    const computePair = (a: number, b: number): [number, number] => {
+      const mid = (a + b) * 0.5;
+      const gap = Math.max(1, b - a);
+      const halfBand = Math.min(170, gap * 0.32);
+      return [mid - halfBand, mid + halfBand];
+    };
 
-    trans0Start = Math.max(vh * 0.42, sec1Top - lead);
-    trans0End = Math.min(maxProbe - 36, Math.max(trans0Start + 32, sec1Top + tail));
-
-    trans1Start = Math.max(trans0End + 16, sec2Top - lead);
-    trans1End = Math.min(maxProbe - 24, Math.max(trans1Start + 32, sec2Top + tail));
-
-    trans2Start = Math.max(trans1End + 16, sec3Top - lead);
-    trans2End = Math.min(maxProbe - 12, Math.max(trans2Start + 32, sec3Top + tail));
-
-    trans3Start = Math.max(trans2End + 16, sec4Top - lead);
-    trans3End = Math.min(maxProbe, Math.max(trans3Start + 32, sec4Top + tail));
+    [trans0Start, trans0End] = computePair(anchor0, anchor1);
+    [trans1Start, trans1End] = computePair(anchor1, anchor2);
+    [trans2Start, trans2End] = computePair(anchor2, anchor3);
+    [trans3Start, trans3End] = computePair(anchor3, anchor4);
 
     const firstSec = sections[0];
-    if (window.innerWidth >= 1024 && firstSec) {
+    const isSplitLayout =
+      window.innerWidth >= 1024 ||
+      document.documentElement.dataset.layout === 'mobile-landscape';
+    if (isSplitLayout && firstSec) {
       const railRect = firstSec.getBoundingClientRect();
       if (railRect.width > 0) {
         engine.setContentEdgeX(railRect.right / Math.max(1, window.innerWidth));
@@ -120,70 +159,66 @@ export function createChapterController(
   }
 
   function resolveDominantChapter(y: number): ClimateIndex {
-    if (y <= 24) {
+    if (y <= 16) {
       return 0;
     }
-    const vh = Math.max(1, window.innerHeight);
-    if (y + vh >= docHeight - 32) {
+    if (y >= maxScroll - 24) {
       return 4;
     }
-    const probeY = y + vh * 0.52;
-    if (probeY >= (trans3Start + trans3End) * 0.5) return 4;
-    if (probeY >= (trans2Start + trans2End) * 0.5) return 3;
-    if (probeY >= (trans1Start + trans1End) * 0.5) return 2;
-    if (probeY >= (trans0Start + trans0End) * 0.5) return 1;
+    if (y >= (trans3Start + trans3End) * 0.5) return 4;
+    if (y >= (trans2Start + trans2End) * 0.5) return 3;
+    if (y >= (trans1Start + trans1End) * 0.5) return 2;
+    if (y >= (trans0Start + trans0End) * 0.5) return 1;
     return 0;
   }
 
   function evaluateClimateProbe(y: number): void {
-    if (y <= 24) {
+    if (y <= 16) {
       evalPrimary = 0;
       evalSecondary = 0;
       evalBlend = 0;
       return;
     }
 
-    const vh = Math.max(1, window.innerHeight);
-    if (y + vh >= docHeight - 32) {
+    if (y >= maxScroll - 24) {
       evalPrimary = 4;
       evalSecondary = 4;
       evalBlend = 0;
       return;
     }
 
-    const probeY = y + vh * 0.52;
-    if (probeY <= trans0Start) {
+    if (y <= trans0Start) {
       evalPrimary = 0;
       evalSecondary = 0;
       evalBlend = 0;
-    } else if (probeY < trans0End) {
+    } else if (y < trans0End) {
       evalPrimary = 0;
       evalSecondary = 1;
-      evalBlend = smootherstep(trans0Start, trans0End, probeY);
-    } else if (probeY <= trans1Start) {
+      evalBlend = smootherstep(trans0Start, trans0End, y);
+    } else if (y <= trans1Start) {
       evalPrimary = 1;
       evalSecondary = 1;
       evalBlend = 0;
-    } else if (probeY < trans1End) {
+    } else if (y < trans1End) {
       evalPrimary = 1;
       evalSecondary = 2;
-      evalBlend = smootherstep(trans1Start, trans1End, probeY);
-    } else if (probeY <= trans2Start) {
+      evalBlend = smootherstep(trans1Start, trans1End, y);
+    } else if (y <= trans2Start) {
       evalPrimary = 2;
       evalSecondary = 2;
       evalBlend = 0;
-    } else if (probeY < trans2End) {
+    } else if (y < trans2End) {
       evalPrimary = 2;
       evalSecondary = 3;
-      evalBlend = smootherstep(trans2Start, trans2End, probeY);
-    } else if (probeY <= trans3Start) {
+      evalBlend = smootherstep(trans2Start, trans2End, y);
+    } else if (y <= trans3Start) {
       evalPrimary = 3;
       evalSecondary = 3;
       evalBlend = 0;
-    } else if (probeY < trans3End) {
+    } else if (y < trans3End) {
       evalPrimary = 3;
       evalSecondary = 4;
-      evalBlend = smootherstep(trans3Start, trans3End, probeY);
+      evalBlend = smootherstep(trans3Start, trans3End, y);
     } else {
       evalPrimary = 4;
       evalSecondary = 4;
@@ -191,43 +226,10 @@ export function createChapterController(
     }
   }
 
-  function applyState(y: number, vel: number): void {
-    if (!controllerActive) {
-      return;
-    }
-
-    scrollProgress = clamp(y / maxScroll, 0, 1);
-    evaluateClimateProbe(y);
-    evalDominant = resolveDominantChapter(targetY);
-
-    const vh = Math.max(1, window.innerHeight);
-    const probeY = y + vh * 0.52;
-    let localProgress = 0.5;
-    if (evalDominant === 0) {
-      localProgress = clamp(probeY / Math.max(1, trans0Start), 0, 1);
-    } else if (evalDominant === 1) {
-      localProgress = clamp((probeY - trans0End) / Math.max(1, trans1Start - trans0End), 0, 1);
-    } else if (evalDominant === 2) {
-      localProgress = clamp((probeY - trans1End) / Math.max(1, trans2Start - trans1End), 0, 1);
-    } else if (evalDominant === 3) {
-      localProgress = clamp((probeY - trans2End) / Math.max(1, trans3Start - trans2End), 0, 1);
-    } else {
-      localProgress = clamp((probeY - trans3End) / Math.max(1, maxScroll + vh - trans3End), 0, 1);
-    }
-
-    const continuousChapter = evalPrimary + evalBlend;
-    const baseHeading = continuousChapter * 72;
-    const scrollKick = clamp(vel * 0.18, -14, 14);
-    needleAngleDeg = baseHeading + scrollKick;
-
-    engine.setScrollProgress(scrollProgress);
-    engine.setScrollVelocity(clamp(vel * 0.04, -1.2, 1.2));
-    engine.setChapterLocalProgress(localProgress);
-    engine.setClimateState(evalPrimary, evalSecondary, evalBlend);
-
-    const nextNavId = CHAPTERS[evalDominant].sectionId;
-    if (evalDominant !== activeChapter || nextNavId !== activeNavId) {
-      activeChapter = evalDominant;
+  function syncDockSelection(chapter: ClimateIndex): void {
+    const nextNavId = CHAPTERS[chapter].sectionId;
+    if (chapter !== activeChapter || nextNavId !== activeNavId) {
+      activeChapter = chapter;
       activeNavId = nextNavId;
       document.documentElement.dataset.chapter =
         activeChapter === 0
@@ -240,6 +242,43 @@ export function createChapterController(
                 ? '3'
                 : '4';
       onChapterChange?.(activeChapter, activeNavId);
+    }
+  }
+
+  function applyState(y: number, vel: number): void {
+    if (!controllerActive) {
+      return;
+    }
+
+    scrollProgress = clamp(y / maxScroll, 0, 1);
+    evaluateClimateProbe(y);
+    evalDominant = resolveDominantChapter(targetY);
+
+    let localProgress = 0.5;
+    if (evalDominant === 0) {
+      localProgress = clamp(y / Math.max(1, trans0Start), 0, 1);
+    } else if (evalDominant === 1) {
+      localProgress = clamp((y - trans0End) / Math.max(1, trans1Start - trans0End), 0, 1);
+    } else if (evalDominant === 2) {
+      localProgress = clamp((y - trans1End) / Math.max(1, trans2Start - trans1End), 0, 1);
+    } else if (evalDominant === 3) {
+      localProgress = clamp((y - trans2End) / Math.max(1, trans3Start - trans2End), 0, 1);
+    } else {
+      localProgress = clamp((y - trans3End) / Math.max(1, maxScroll - trans3End), 0, 1);
+    }
+
+    const continuousChapter = evalPrimary + evalBlend;
+    const baseHeading = continuousChapter * 72;
+    const scrollKick = clamp(vel * 0.18, -14, 14);
+    needleAngleDeg = baseHeading + scrollKick;
+
+    engine.setScrollProgress(scrollProgress);
+    engine.setScrollVelocity(clamp(vel * 0.04, -1.2, 1.2));
+    engine.setChapterLocalProgress(localProgress);
+    engine.setClimateState(evalPrimary, evalSecondary, evalBlend);
+
+    if (pinnedChapter === null) {
+      syncDockSelection(evalDominant);
     }
   }
 
@@ -339,28 +378,30 @@ export function createChapterController(
     applyState(smoothY, 0);
   };
 
+  const clearPin = (): void => {
+    if (pinClearTimer !== null) {
+      window.clearTimeout(pinClearTimer);
+      pinClearTimer = null;
+    }
+    if (pinnedChapter !== null) {
+      pinnedChapter = null;
+      syncDockSelection(resolveDominantChapter(window.scrollY));
+    }
+  };
+
   const scrollToSection = (sectionId: NavSectionId): void => {
     const idx = CHAPTERS.findIndex((c) => c.sectionId === sectionId);
-    const targetEl = idx >= 0 ? sections[idx] : document.getElementById(sectionId);
-    if (!targetEl) return;
+    if (idx < 0) return;
 
-    const vh = Math.max(1, window.innerHeight);
-    // Use actual top chrome clearance (~54px) rather than full 96px feather scrim box
-    const topBarClearance = headerEl ? Math.min(58, Math.max(48, headerEl.firstElementChild?.getBoundingClientRect().height ?? 54)) : 54;
-    const dockClearance = 84;
-    const safeH = Math.max(180, vh - topBarClearance - dockClearance);
+    measure();
+    const destY = getTargetScrollY(idx);
 
-    const rect = targetEl.getBoundingClientRect();
-    const elTop = rect.top + window.scrollY;
-    const elH = rect.height;
-
-    const rawY =
-      elH <= safeH
-        ? elTop - topBarClearance - (safeH - elH) / 2
-        : elTop - topBarClearance - 8;
-
-    const scrollLimit = Math.max(0, document.documentElement.scrollHeight - vh);
-    const destY = clamp(rawY, 0, scrollLimit);
+    pinnedChapter = idx as ClimateIndex;
+    syncDockSelection(pinnedChapter);
+    if (pinClearTimer !== null) {
+      window.clearTimeout(pinClearTimer);
+    }
+    pinClearTimer = window.setTimeout(clearPin, 650);
 
     if (window.location.hash !== `#${sectionId}`) {
       history.replaceState(null, '', `#${sectionId}`);
@@ -396,6 +437,7 @@ export function createChapterController(
 
   resizeObserver.observe(observeTarget ?? document.body);
   window.addEventListener('scroll', handleScroll, { passive: true });
+  window.addEventListener('scrollend', clearPin, { passive: true });
   window.addEventListener('resize', handleResize, { passive: true });
   window.addEventListener('load', handleWindowLoad, { passive: true });
   coarsePointerQuery.addEventListener('change', syncPointerMode);
@@ -442,8 +484,13 @@ export function createChapterController(
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      if (pinClearTimer !== null) {
+        window.clearTimeout(pinClearTimer);
+        pinClearTimer = null;
+      }
       resizeObserver.disconnect();
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('scrollend', clearPin);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('load', handleWindowLoad);
       coarsePointerQuery.removeEventListener('change', syncPointerMode);

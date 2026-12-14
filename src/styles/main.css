@@ -130,12 +130,12 @@ body.webgl-fallback::before {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Whisper-quiet top chrome: soft wide feather fade, auto-hide on downward scroll */
+/* Whisper-quiet top chrome: permanently visible with subtle backdrop step on scroll */
 .atlas-header {
   background: linear-gradient(
     to bottom,
-    rgba(7, 11, 18, 0.68) 0%,
-    rgba(7, 11, 18, 0.28) 58%,
+    rgba(7, 11, 18, 0.64) 0%,
+    rgba(7, 11, 18, 0.24) 58%,
     rgba(7, 11, 18, 0) 100%
   );
   transition: opacity 280ms ease;
@@ -145,30 +145,28 @@ body.webgl-fallback::before {
 }
 
 .atlas-header-content {
-  transition:
-    opacity 280ms ease,
-    transform 280ms ease;
+  transition: opacity 280ms ease;
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
 }
 
-html.header-hidden .atlas-header {
-  opacity: 0;
+.atlas-header .surface-pill {
+  background: rgba(9, 13, 21, 0.72);
+  border-color: rgba(244, 240, 230, 0.13);
 }
 
-html.header-hidden .atlas-header-content {
-  opacity: 0;
-  transform: translateY(-10px);
-  pointer-events: none;
+html.header-scrolled .atlas-header .surface-pill {
+  background: rgba(9, 13, 21, 0.88);
+  border-color: rgba(244, 240, 230, 0.18);
 }
 
 /* Bottom viewport feather scrim mirroring top header scrim */
 .dock-bottom-scrim {
   background: linear-gradient(
     to top,
-    rgba(9, 13, 21, 0.92) 0%,
-    rgba(9, 13, 21, 0.50) 52%,
+    rgba(9, 13, 21, 0.95) 0%,
+    rgba(9, 13, 21, 0.60) 52%,
     rgba(9, 13, 21, 0) 100%
   );
   transition: opacity 380ms ease;
@@ -182,6 +180,8 @@ html.header-hidden .atlas-header-content {
 }
 
 .log-pose-bar {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition:
     opacity 360ms ease,
     border-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -202,7 +202,10 @@ html.horizon-view .portfolio-track {
   pointer-events: none;
 }
 
-html.horizon-view .atlas-header {
+html.horizon-view .atlas-header,
+html.horizon-view #site-header {
+  opacity: 0;
+  pointer-events: none;
   background: transparent;
 }
 
@@ -211,13 +214,28 @@ html.horizon-view .dock-bottom-scrim {
 }
 
 /* Scene View idle fade after 2s pointer inactivity (keep dock accessible so Exit/Back never vanishes) */
-html.horizon-view.scene-chrome-idle .atlas-header-content,
 html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
   opacity: 0;
 }
 
 html.horizon-view.scene-chrome-idle .log-pose-bar {
   opacity: 0.78;
+}
+
+/* Portrait Tablet (768x1024) generous vertical pacing to prevent section bleed behind header & dock */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 850px) {
+  #projects,
+  #experience,
+  #toolkit {
+    min-height: 88dvh;
+    padding-top: 5rem;
+    padding-bottom: 5rem;
+  }
+
+  #contact {
+    padding-top: 5rem;
+    padding-bottom: 7.5rem;
+  }
 }
 
 .hero-copy-shadow {
@@ -229,8 +247,8 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
 
 .surface-pill {
   background: rgba(9, 13, 21, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(244, 240, 230, 0.14);
   transition:
     border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -238,11 +256,9 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
     color 220ms ease;
 }
 
-/* 3-tier inverted card opacity: stronger shield on mobile/tablet where canvas focal point sits behind cards */
+/* Solid dark-glass cards (no full-card backdrop-filter blur to avoid mobile/desktop GPU readbacks) */
 .surface-card {
-  background: rgba(9, 13, 21, 0.93);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(9, 13, 21, 0.94);
   border: 1px solid rgba(244, 240, 230, 0.13);
   box-shadow:
     inset 0 1px 0 rgba(244, 240, 230, 0.08),
@@ -252,27 +268,17 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
     color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (min-width: 768px) {
-  .surface-card {
-    background: rgba(9, 13, 21, 0.90);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-}
-
 @media (min-width: 1024px) {
   .surface-card {
-    background: var(--surface-panel);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(9, 13, 21, 0.90);
   }
 }
 
 /* Short recruiter laptop guard (e.g., 1280x720, 1366x768, scaled 1080p) */
 @media (min-width: 1024px) and (max-height: 780px) {
   .atlas-header {
-    height: 4rem;
-    padding-top: 0.75rem;
+    height: 3.5rem;
+    padding-top: 0.625rem;
   }
 
   .type-h1 {
@@ -280,14 +286,55 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
   }
 
   .short-laptop-hero {
-    min-height: calc(100dvh - 64px);
-    padding-top: 4rem;
+    min-height: calc(100dvh - 56px);
+    padding-top: 3.5rem;
     padding-bottom: 4.5rem;
   }
 
   .short-laptop-section {
-    padding-top: 3.25rem;
-    padding-bottom: 4.75rem;
+    min-height: 0;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+  }
+
+  #contact.short-laptop-section {
+    padding-top: 2rem;
+    padding-bottom: 4.25rem;
+  }
+
+  #contact .dotted-brass-divider {
+    margin-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  #contact .dotted-brass-divider > * + * {
+    margin-top: 0.375rem;
+  }
+
+  #contact form {
+    margin-top: 0.5rem;
+  }
+
+  #contact form > * + * {
+    margin-top: 0.45rem;
+  }
+
+  #contact .field-control {
+    min-height: 2.125rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  #contact form button[type='submit'] {
+    min-height: 2.25rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  #contact footer {
+    margin-top: 0.625rem;
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
   }
 
   .short-laptop-section .section-hdr {
@@ -343,8 +390,173 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
   }
 
   .short-laptop-textarea {
-    min-height: 4.25rem;
+    min-height: 3.5rem;
   }
+}
+
+/* Mobile landscape side-by-side split rail matching desktop framing (~667x375 to ~932x430) */
+html[data-layout='mobile-landscape'] .atlas-header {
+  height: 2.75rem;
+  padding-top: 0.375rem;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+html[data-layout='mobile-landscape'] .atlas-header-content a:first-child {
+  min-height: 2rem;
+  font-size: 0.75rem;
+}
+
+html[data-layout='mobile-landscape'] .atlas-header .surface-pill a[download],
+html[data-layout='mobile-landscape'] .atlas-header .surface-pill a[href$='.pdf'] {
+  height: 1.75rem;
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+  font-size: 0.75rem;
+}
+
+html[data-layout='mobile-landscape'] .dock-bottom-scrim {
+  height: 3rem;
+}
+
+html[data-layout='mobile-landscape'] .dock-safe-area {
+  bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+html[data-layout='mobile-landscape'] .mobile-dock-bubble {
+  display: none !important;
+}
+
+html[data-layout='mobile-landscape'] .desktop-dock-capsule {
+  display: flex !important;
+  height: 2.25rem;
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+html[data-layout='mobile-landscape'] .desktop-sea-title,
+html[data-layout='mobile-landscape'] .desktop-dock-divider {
+  display: none !important;
+}
+
+html[data-layout='mobile-landscape'] .desktop-dock-capsule nav button {
+  height: 1.75rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  font-size: 11px;
+}
+
+html[data-layout='mobile-landscape'] .track-outer {
+  max-width: 100%;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: 0.75rem;
+}
+
+html[data-layout='mobile-landscape'] .portfolio-track {
+  margin-left: 0;
+  margin-right: 0;
+  width: 52vw;
+  min-width: 300px;
+  max-width: 420px;
+}
+
+html[data-layout='mobile-landscape'] .type-h1 {
+  font-size: clamp(1.35rem, 2.6vw, 1.65rem);
+  line-height: 1.08;
+}
+
+html[data-layout='mobile-landscape'] .type-h2 {
+  font-size: clamp(1.1rem, 2.1vw, 1.35rem);
+}
+
+html[data-layout='mobile-landscape'] .short-laptop-hero {
+  min-height: 100dvh;
+  justify-content: center;
+  padding-top: 2.75rem;
+  padding-bottom: 2.75rem;
+}
+
+html[data-layout='mobile-landscape'] #overview p,
+html[data-layout='mobile-landscape'] #overview .surface-pill {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+html[data-layout='mobile-landscape'] #overview [data-chapter-body] > * + * {
+  margin-top: 0.45rem;
+}
+
+html[data-layout='mobile-landscape'] #overview .accent-cta,
+html[data-layout='mobile-landscape'] #overview .surface-card {
+  min-height: 2.125rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+html[data-layout='mobile-landscape'] #overview .hero-copy-shadow + .accent-warm-text,
+html[data-layout='mobile-landscape'] #overview .pt-3 {
+  padding-top: 0.375rem;
+}
+
+html[data-layout='mobile-landscape'] .short-laptop-section {
+  min-height: 0;
+  padding-top: 2.5rem;
+  padding-bottom: 2.75rem;
+}
+
+html[data-layout='mobile-landscape'] #contact.short-laptop-section {
+  padding-bottom: 3.75rem;
+}
+
+html[data-layout='mobile-landscape'] .surface-card {
+  background: rgba(9, 13, 21, 0.90);
+  padding: 0.75rem;
+  font-size: 12.5px;
+}
+
+html[data-layout='mobile-landscape'] .brass-tick {
+  display: none;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card {
+  display: block !important;
+}
+
+html[data-layout='mobile-landscape'] .projects-mobile-carousel {
+  display: none !important;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card [role='tablist'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  border: 0;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card .project-tab-indicator {
+  display: none;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card [role='tab'] {
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  justify-content: flex-start;
+  font-size: 11px;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card .project-tab-metric,
+html[data-layout='mobile-landscape'] .projects-desktop-card [role='tab'] svg {
+  display: none;
+}
+
+html[data-layout='mobile-landscape'] .projects-desktop-card .short-laptop-chart svg {
+  max-height: 82px;
+  width: 100%;
+}
+
+html[data-layout='mobile-landscape'] .short-laptop-textarea {
+  min-height: 2.75rem;
 }
 
 /* Mobile Projects Horizontal Scroll-Snap Carousel */
@@ -483,9 +695,9 @@ html.horizon-view.scene-chrome-idle .log-pose-bar {
   animation: stage-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Section entrance reveal (bypassed cleanly on dock jump & reduced-motion) */
+/* Section entrance reveal (never holds sections blank at opacity: 0; bypassed on dock jump & reduced-motion) */
 .reveal-section {
-  opacity: 0;
+  opacity: 0.92;
   transform: translateY(10px);
   transition:
     opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),

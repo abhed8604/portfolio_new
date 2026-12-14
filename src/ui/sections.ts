@@ -3,7 +3,6 @@ import {
   ACHIEVEMENT_TILES,
   EDUCATION,
   EVIDENCE_COLUMNS,
-  extractRepoDisplayLabel,
   HERO_PROOF_STRIP,
   PROFILE,
   PROJECTS,
@@ -20,7 +19,6 @@ import {
   codeIcon,
   downloadIcon,
   externalLinkIcon,
-  socialIcon,
 } from './icons';
 
 function createSectionHeader(eyebrow: string, title: string): HTMLElement {
@@ -46,7 +44,7 @@ export function createHeroSection(onViewProjects?: () => void): HTMLElement {
   heroSection.id = CHAPTERS[0].sectionId;
   heroSection.dataset.chapter = '0';
   heroSection.className =
-    'short-laptop-hero flex min-h-[calc(100dvh-76px)] max-w-[540px] flex-col justify-start pt-20 pb-24 sm:justify-center sm:pt-24 sm:pb-24 lg:pt-24 lg:pb-28';
+    'short-laptop-hero flex min-h-[calc(100dvh-76px)] max-w-[540px] flex-col justify-start pt-24 pb-24 sm:pt-28 lg:justify-center lg:pt-24 lg:pb-28';
 
   const eyebrow = document.createElement('p');
   eyebrow.className =
@@ -102,13 +100,10 @@ export function createHeroSection(onViewProjects?: () => void): HTMLElement {
 
   ctaRow.append(primaryCta, secondaryCta);
 
-  // High-contrast 3-Number Mono Proof Strip + mobile-only quiet social icon links
-  const proofRow = document.createElement('div');
-  proofRow.className = 'mt-5 flex flex-wrap items-center justify-between gap-3';
-
+  // High-contrast 3-Number Mono Proof Strip
   const proofStrip = document.createElement('p');
   proofStrip.className =
-    'hero-copy-shadow kpi-num flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs tracking-wide text-[#E2DCD0]';
+    'hero-copy-shadow kpi-num mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs tracking-wide text-[#E2DCD0]';
   HERO_PROOF_STRIP.forEach((metric, idx) => {
     if (idx > 0) {
       const sep = document.createElement('span');
@@ -123,22 +118,10 @@ export function createHeroSection(onViewProjects?: () => void): HTMLElement {
     proofStrip.append(item);
   });
 
-  const mobileSocials = document.createElement('div');
-  mobileSocials.className = 'flex items-center gap-1.5 sm:hidden';
-  for (const s of PROFILE.socials) {
-    const a = document.createElement('a');
-    a.href = s.href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.setAttribute('aria-label', `${s.label} profile`);
-    a.className =
-      'surface-pill ink-secondary tactile-press inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:text-[#F4F0E6]';
-    a.append(socialIcon(s.id, 'h-3.5 w-3.5'));
-    mobileSocials.append(a);
-  }
-
-  proofRow.append(proofStrip, mobileSocials);
-  heroSection.append(eyebrow, statusPill, h1, bioP, ctaRow, proofRow);
+  const heroBody = document.createElement('div');
+  heroBody.dataset.chapterBody = '';
+  heroBody.append(eyebrow, statusPill, h1, bioP, ctaRow, proofStrip);
+  heroSection.append(heroBody);
   return heroSection;
 }
 
@@ -150,17 +133,20 @@ export function createProjectsSection(
   projectsSection.dataset.chapter = '1';
   projectsSection.style.setProperty('--reveal-index', '0');
   projectsSection.className =
-    'short-laptop-section reveal-section min-h-[100dvh] pt-24 pb-32 md:pb-28 lg:pt-28 lg:pb-28';
-  projectsSection.append(
+    'short-laptop-section reveal-section min-h-0 pt-14 pb-24 sm:py-16 lg:min-h-[72dvh] lg:py-20';
+
+  const projBody = document.createElement('div');
+  projBody.dataset.chapterBody = '';
+  projBody.append(
     createSectionHeader(CHAPTERS[1].eyebrow, 'Selected Projects'),
   );
 
   // =========================================================================
-  // DESKTOP & TABLET (>= 768px): Interactive Navigator's Chart Table
+  // DESKTOP & TABLET (>= 768px or mobile landscape): Interactive Navigator's Chart Table
   // =========================================================================
   const desktopCard = document.createElement('div');
   desktopCard.className =
-    'surface-card short-laptop-card relative hidden overflow-hidden rounded-xl px-5 py-4 md:block';
+    'projects-desktop-card surface-card short-laptop-card relative hidden overflow-hidden rounded-xl px-5 py-4 md:block';
   addCartographerTicks(desktopCard);
 
   const tablistWrap = document.createElement('div');
@@ -241,7 +227,7 @@ export function createProjectsSection(
     leftMeta.append(idxNum, rowTitle);
 
     const rightMeta = document.createElement('span');
-    rightMeta.className = 'kpi-num flex shrink-0 items-center gap-2 font-mono text-xs';
+    rightMeta.className = 'project-tab-metric kpi-num flex shrink-0 items-center gap-2 font-mono text-xs';
     const metricEl = document.createElement('span');
     metricEl.className = 'accent-text font-medium';
     metricEl.textContent = project.metricBadge;
@@ -341,11 +327,12 @@ export function createProjectsSection(
     repoA.href = project.repoUrl;
     repoA.target = '_blank';
     repoA.rel = 'noopener noreferrer';
+    repoA.setAttribute('aria-label', `${project.shortTitle} on GitHub`);
     repoA.className =
       'ink-secondary inline-flex min-h-10 items-center gap-1.5 font-mono text-xs transition-colors hover:text-[#F4F0E6]';
     repoA.append(
       codeIcon('h-3.5 w-3.5'),
-      document.createTextNode(`${extractRepoDisplayLabel(project.repoUrl)} ↗`),
+      document.createTextNode('GitHub ↗'),
     );
 
     repoLinksWrap.append(repoA);
@@ -363,16 +350,16 @@ export function createProjectsSection(
     ro.observe(tablist);
   }
   desktopCard.append(tablistWrap, stageHost);
-  projectsSection.append(desktopCard);
+  projBody.append(desktopCard);
 
   // =========================================================================
-  // MOBILE (< 768px): Horizontal Scroll-Snap Carousel (~86vw slide + peek)
+  // MOBILE (< 768px, portrait): Horizontal Scroll-Snap Carousel (~86vw slide + peek)
   // =========================================================================
   const carouselRegion = document.createElement('div');
   carouselRegion.setAttribute('role', 'region');
   carouselRegion.setAttribute('aria-roledescription', 'carousel');
   carouselRegion.setAttribute('aria-label', 'Selected projects');
-  carouselRegion.className = 'md:hidden';
+  carouselRegion.className = 'projects-mobile-carousel md:hidden';
 
   const track = document.createElement('div');
   track.className = 'project-carousel-track -mx-4 flex gap-3 px-4 pb-2';
@@ -604,7 +591,8 @@ export function createProjectsSection(
   paintMarkers(0);
   controlsRow.append(navBtns, markerPill);
   carouselRegion.append(track, controlsRow, statusLive);
-  projectsSection.append(carouselRegion);
+  projBody.append(carouselRegion);
+  projectsSection.append(projBody);
 
   return projectsSection;
 }
@@ -615,9 +603,11 @@ export function createExperienceSection(): HTMLElement {
   expSection.dataset.chapter = '2';
   expSection.style.setProperty('--reveal-index', '1');
   expSection.className =
-    'short-laptop-section reveal-section min-h-[100dvh] pt-24 pb-32 md:pb-28 lg:pt-28 lg:pb-28';
+    'short-laptop-section reveal-section min-h-0 py-14 sm:py-16 lg:min-h-[72dvh] lg:pt-20 lg:pb-24';
 
-  expSection.append(
+  const expBody = document.createElement('div');
+  expBody.dataset.chapterBody = '';
+  expBody.append(
     createSectionHeader(CHAPTERS[2].eyebrow, 'Experience & Education'),
   );
 
@@ -722,7 +712,8 @@ export function createExperienceSection(): HTMLElement {
   eduWrap.append(eduMarker, eduCard);
   routeTrack.append(eduWrap);
 
-  expSection.append(routeTrack);
+  expBody.append(routeTrack);
+  expSection.append(expBody);
   return expSection;
 }
 
@@ -735,9 +726,11 @@ export function createToolkitSection(
   toolkitSection.dataset.chapter = '3';
   toolkitSection.style.setProperty('--reveal-index', '2');
   toolkitSection.className =
-    'short-laptop-section reveal-section min-h-[100dvh] pt-24 pb-32 md:pb-28 lg:pt-28 lg:pb-28';
+    'short-laptop-section reveal-section min-h-0 py-14 sm:py-16 lg:min-h-[72dvh] lg:py-20';
 
-  toolkitSection.append(
+  const toolkitBody = document.createElement('div');
+  toolkitBody.dataset.chapterBody = '';
+  toolkitBody.append(
     createSectionHeader(CHAPTERS[3].eyebrow, 'Depth Soundings & Toolkit'),
   );
 
@@ -786,10 +779,10 @@ export function createToolkitSection(
   const rowsList = document.createElement('div');
   rowsList.className = 'divide-y divide-[rgba(244,240,230,0.08)]';
 
-  // Interactive Proof Footer Strip
+  // Interactive Proof Footer Strip (stacks cleanly below sm:)
   const proofFooter = document.createElement('div');
   proofFooter.className =
-    'mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(244,240,230,0.12)] bg-white/[0.03] px-3 py-2.5';
+    'mt-3 flex flex-col items-start gap-2.5 rounded-lg border border-[rgba(244,240,230,0.12)] bg-white/[0.03] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between';
 
   const detailStrip = document.createElement('p');
   detailStrip.className =
@@ -902,7 +895,8 @@ export function createToolkitSection(
 
   highlightRow(0);
   matrixCard.append(headerGrid, rowsList, proofFooter, secondaryLine);
-  toolkitSection.append(matrixCard);
+  toolkitBody.append(matrixCard);
+  toolkitSection.append(toolkitBody);
 
   return toolkitSection;
 }

@@ -87,11 +87,11 @@ export function createDock(options: DockOptions): DockHandle {
     onToggleSceneView,
   } = options;
 
-  // Soft 96px bottom gradient fade mirroring top header scrim
+  // Soft 112px bottom gradient fade mirroring top header scrim
   const scrimEl = document.createElement('div');
   scrimEl.setAttribute('aria-hidden', 'true');
   scrimEl.className =
-    'dock-bottom-scrim pointer-events-none fixed right-0 bottom-0 left-0 z-20 h-24';
+    'dock-bottom-scrim pointer-events-none fixed right-0 bottom-0 left-0 z-20 h-28';
 
   const dockEl = document.createElement('aside');
   dockEl.setAttribute('aria-label', 'Log Pose voyage controls');
@@ -111,17 +111,17 @@ export function createDock(options: DockOptions): DockHandle {
   // =========================================================================
   const desktopCapsule = document.createElement('div');
   desktopCapsule.className =
-    'log-pose-bar pointer-events-auto hidden h-12 max-w-[calc(100vw-24px)] items-center gap-1.5 rounded-full border border-[rgba(244,240,230,0.12)] bg-[rgba(9,13,21,0.94)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] md:flex lg:gap-2 lg:px-3';
+    'desktop-dock-capsule log-pose-bar pointer-events-auto hidden h-12 max-w-[calc(100vw-24px)] items-center gap-1.5 rounded-full border border-[rgba(244,240,230,0.12)] bg-[rgba(9,13,21,0.94)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] md:flex lg:gap-2 lg:px-3';
 
-  const desktopDial = createCompassDial('h-6 w-6');
+  const desktopDial = createCompassDial('dock-compass-dial h-6 w-6');
   const desktopSeaTitle = document.createElement('span');
   desktopSeaTitle.className =
-    'font-display ink-primary hidden min-w-[126px] text-[17px] leading-none font-medium italic tracking-wide whitespace-nowrap lg:inline-block xl:min-w-[138px]';
+    'desktop-sea-title font-display ink-primary hidden min-w-[126px] text-[17px] leading-none font-medium italic tracking-wide whitespace-nowrap lg:inline-block xl:min-w-[138px]';
   desktopSeaTitle.textContent = CHAPTERS[0].dockTitle;
 
   const divider1 = document.createElement('span');
   divider1.setAttribute('aria-hidden', 'true');
-  divider1.className = 'hidden h-4 w-px shrink-0 bg-[rgba(244,240,230,0.14)] lg:block';
+  divider1.className = 'desktop-dock-divider hidden h-4 w-px shrink-0 bg-[rgba(244,240,230,0.14)] lg:block';
 
   const chapterNav = document.createElement('nav');
   chapterNav.setAttribute('aria-label', 'Voyage chapters');
@@ -193,7 +193,7 @@ export function createDock(options: DockOptions): DockHandle {
   // =========================================================================
   const mobileBubble = document.createElement('div');
   mobileBubble.className =
-    'log-pose-bar pointer-events-auto flex h-14 w-full max-w-[calc(100vw-24px)] items-center justify-between gap-1.5 rounded-full border border-[rgba(244,240,230,0.14)] bg-[rgba(9,13,21,0.95)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] sm:max-w-[420px] sm:px-3 md:hidden';
+    'mobile-dock-bubble log-pose-bar pointer-events-auto flex h-14 w-full max-w-[calc(100vw-24px)] items-center justify-between gap-1.5 rounded-full border border-[rgba(244,240,230,0.14)] bg-[rgba(9,13,21,0.95)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] sm:max-w-[420px] sm:px-3 md:hidden';
 
   const mobileSheetTrigger = document.createElement('button');
   mobileSheetTrigger.type = 'button';
@@ -492,7 +492,7 @@ export function createDock(options: DockOptions): DockHandle {
     }
     document.documentElement.classList.toggle('horizon-view', active);
     mainEl.inert = active;
-    if (headerEl) headerEl.inert = false;
+    if (headerEl) headerEl.inert = active;
     syncSceneButtons(active);
     onToggleSceneView?.(active);
 
@@ -509,7 +509,7 @@ export function createDock(options: DockOptions): DockHandle {
       sceneHintTimer = window.setTimeout(() => {
         sceneHint.hidden = true;
         sceneHintTimer = null;
-      }, 3600);
+      }, 3000);
       bumpSceneActivity();
     } else {
       sceneHint.hidden = true;

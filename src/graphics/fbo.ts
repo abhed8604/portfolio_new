@@ -20,8 +20,9 @@ export interface GridMetrics {
 export function computeGridMetrics(cssW: number, cssH: number): GridMetrics {
   const safeW = Math.max(1, cssW);
   const safeH = Math.max(1, cssH);
-  const cellSize = safeW < 768 ? TUNING.mobileCellSize : TUNING.desktopCellSize;
-  const maxCells = safeW < 1024 ? TUNING.maxCellsMobile : TUNING.maxCells;
+  const isCompact = safeW < 768 || (safeW >= 560 && safeH <= 540 && safeW / safeH >= 1.35);
+  const cellSize = isCompact ? TUNING.mobileCellSize : TUNING.desktopCellSize;
+  const maxCells = safeW < 1024 || safeH <= 540 ? TUNING.maxCellsMobile : TUNING.maxCellsDesktop;
 
   let gridW = Math.max(48, Math.round(safeW / cellSize));
   let gridH = Math.max(48, Math.round(safeH / cellSize));

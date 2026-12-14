@@ -19,8 +19,9 @@ export function createHeader(options: HeaderOptions = {}): HeaderHandle {
 
   // Soft feather scrim only (pointer-events-none wrapper)
   const header = document.createElement('header');
+  header.id = 'site-header';
   header.className =
-    'atlas-header pointer-events-none fixed top-0 right-0 left-0 z-30 h-24 px-4 pt-3.5 sm:px-6 lg:px-10';
+    'atlas-header pointer-events-none fixed top-0 right-0 left-0 z-30 h-16 px-4 pt-3 sm:px-6 lg:px-10';
 
   const headerInner = document.createElement('div');
   headerInner.className =
@@ -55,14 +56,14 @@ export function createHeader(options: HeaderOptions = {}): HeaderHandle {
     iconLink.setAttribute('aria-label', `${s.label} profile`);
     iconLink.title = s.label;
     iconLink.className =
-      'ink-secondary tactile-press hidden h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/8 hover:text-[#F4F0E6] sm:inline-flex';
-    iconLink.append(socialIcon(s.id, 'h-4 w-4'));
+      'ink-secondary tactile-press inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-white/8 hover:text-[#F4F0E6] sm:h-8 sm:w-8';
+    iconLink.append(socialIcon(s.id, 'h-3.5 w-3.5 sm:h-4 sm:w-4'));
     rightPillGroup.append(iconLink);
   }
 
   const divider = document.createElement('span');
   divider.setAttribute('aria-hidden', 'true');
-  divider.className = 'mx-0.5 hidden h-4 w-px bg-[rgba(244,240,230,0.14)] sm:block';
+  divider.className = 'mx-0.5 h-3.5 w-px bg-[rgba(244,240,230,0.14)] sm:h-4';
   rightPillGroup.append(divider);
 
   const resumeLink = document.createElement('a');
@@ -70,7 +71,7 @@ export function createHeader(options: HeaderOptions = {}): HeaderHandle {
   resumeLink.target = '_blank';
   resumeLink.rel = 'noopener noreferrer';
   resumeLink.className =
-    'ink-primary tactile-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 font-sans text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/8 hover:text-[#E2B96F] sm:text-sm';
+    'ink-primary tactile-press inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 font-sans text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/8 hover:text-[#E2B96F] sm:h-8 sm:gap-1.5 sm:px-3 sm:text-sm';
   resumeLink.append(
     downloadIcon('accent-warm-text h-3.5 w-3.5 shrink-0'),
     document.createTextNode('Resume'),
@@ -80,50 +81,30 @@ export function createHeader(options: HeaderOptions = {}): HeaderHandle {
   headerInner.append(brandLink, rightPillGroup);
   header.append(headerInner);
 
-  // Subtle auto-hide on downward scroll past the hero; reveals cleanly on scroll-up or keyboard focus
-  let lastScrollY = window.scrollY;
-  let isHidden = false;
+  // Subtle backdrop step past scrollY > 48 while keeping Resume & socials permanently accessible
+  let isScrolled = false;
   let scrollRafPending = false;
 
-  const setHidden = (next: boolean): void => {
-    if (isHidden === next) return;
-    isHidden = next;
-    document.documentElement.classList.toggle('header-hidden', next);
+  const setScrolled = (next: boolean): void => {
+    if (isScrolled === next) return;
+    isScrolled = next;
+    document.documentElement.classList.toggle('header-scrolled', next);
   };
 
-  const syncVisibilityFromScroll = (): void => {
+  const syncHeaderFromScroll = (): void => {
     scrollRafPending = false;
-    if (document.documentElement.classList.contains('horizon-view')) {
-      setHidden(false);
-      lastScrollY = window.scrollY;
-      return;
-    }
-    const curY = window.scrollY;
-    const heroThreshold = Math.max(180, window.innerHeight * 0.42);
-    if (curY <= heroThreshold) {
-      setHidden(false);
-    } else if (curY > lastScrollY + 6) {
-      setHidden(true);
-    } else if (curY < lastScrollY - 4) {
-      setHidden(false);
-    }
-    lastScrollY = curY;
+    setScrolled(window.scrollY > 48);
   };
 
   const handleScroll = (): void => {
     if (!scrollRafPending) {
       scrollRafPending = true;
-      requestAnimationFrame(syncVisibilityFromScroll);
+      requestAnimationFrame(syncHeaderFromScroll);
     }
   };
 
-  const handleFocusIn = (): void => {
-    setHidden(false);
-  };
-
-  syncVisibilityFromScroll();
+  syncHeaderFromScroll();
   window.addEventListener('scroll', handleScroll, { passive: true });
-  header.addEventListener('focusin', handleFocusIn);
 
   return {
     element: header,
@@ -135,8 +116,7 @@ export function createHeader(options: HeaderOptions = {}): HeaderHandle {
     },
     dispose(): void {
       window.removeEventListener('scroll', handleScroll);
-      header.removeEventListener('focusin', handleFocusIn);
-      document.documentElement.classList.remove('header-hidden');
+      document.documentElement.classList.remove('header-scrolled');
     },
   };
 }

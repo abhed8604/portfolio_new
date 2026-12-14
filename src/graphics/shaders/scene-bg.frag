@@ -50,6 +50,8 @@ uniform float uIslandAspectA;
 uniform float uIslandAspectB;
 uniform float uIslandPanA;
 uniform float uIslandPanB;
+uniform float uIslandCenterXA;
+uniform float uIslandCenterXB;
 uniform float uIslandOpacityA;
 uniform float uIslandOpacityB;
 uniform float uClimateBlend;
@@ -90,19 +92,22 @@ float fbm(vec2 p) {
 vec4 sampleIslandSprite(
   sampler2D tex,
   float islandAspect,
+  float islandCenterX,
   float panX,
   vec2 uv,
   vec2 midParallax,
   out vec2 outIslandUv
 ) {
-  float isWide = step(1.5, uLayoutMode);
-  float isTablet = step(0.5, uLayoutMode) * (1.0 - isWide);
+  float isSplit = step(1.5, uLayoutMode);
+  float isLandscape = step(2.5, uLayoutMode);
+  float isDesktop = isSplit * (1.0 - isLandscape);
+  float isTablet = step(0.5, uLayoutMode) * (1.0 - isSplit);
   float effectiveAspect = min(uAspect, 2.15);
-  float maxW = isWide > 0.5 ? 0.54 : (isTablet > 0.5 ? 0.78 : 0.86);
-  float boxH = min(0.36, maxW * effectiveAspect / max(0.25, islandAspect));
+  float maxW = isLandscape > 0.5 ? 0.42 : (isDesktop > 0.5 ? 0.54 : (isTablet > 0.5 ? 0.78 : 0.86));
+  float maxBoxH = isLandscape > 0.5 ? 0.42 : 0.36;
+  float boxH = min(maxBoxH, maxW * effectiveAspect / max(0.25, islandAspect));
   float boxW = boxH * islandAspect / uAspect;
-  float desktopCenterX = mix(clamp(uContentEdgeX, 0.25, 0.55), 1.0, 0.54);
-  float centerX = mix(0.54, desktopCenterX, isWide) + panX + midParallax.x;
+  float centerX = islandCenterX + panX + midParallax.x;
   float mistLift = uTransitionMist * 0.015;
 
   vec2 islandUv = vec2(
@@ -187,6 +192,7 @@ vec3 paintFarHorizon(vec2 uv, vec3 sky, vec3 horizonMistColor, vec2 farParallax)
 vec3 paintSingleIsland(
   sampler2D tex,
   float islandAspect,
+  float islandCenterX,
   float panX,
   float opacity,
   float storyIdx,
@@ -205,7 +211,7 @@ vec3 paintSingleIsland(
   }
 
   vec2 islandUv;
-  vec4 sampled = sampleIslandSprite(tex, islandAspect, panX, uv, midParallax, islandUv);
+  vec4 sampled = sampleIslandSprite(tex, islandAspect, islandCenterX, panX, uv, midParallax, islandUv);
   float islandAlpha = sampled.a;
   vec3 result = skyBehind;
 
@@ -215,6 +221,7 @@ vec3 paintSingleIsland(
   float shiftedAlpha = sampleIslandSprite(
     tex,
     islandAspect,
+    islandCenterX,
     panX,
     uv + texelOffset,
     midParallax,
@@ -491,6 +498,7 @@ vec3 sampleSkyAndIsland(vec2 uv, vec2 sunPos, vec3 horizonMistColor) {
   sky = paintSingleIsland(
     uIslandTexA,
     uIslandAspectA,
+    uIslandCenterXA,
     uIslandPanA,
     uIslandOpacityA,
     uChapterIndexA,
@@ -509,6 +517,7 @@ vec3 sampleSkyAndIsland(vec2 uv, vec2 sunPos, vec3 horizonMistColor) {
     sky = paintSingleIsland(
       uIslandTexB,
       uIslandAspectB,
+      uIslandCenterXB,
       uIslandPanB,
       uIslandOpacityB,
       uChapterIndexB,

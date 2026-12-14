@@ -37,6 +37,9 @@ export interface MutableClimateState {
   cliffLanterns: number;
   lanternIntensity: number;
   sailTint: [number, number, number];
+  islandT: number;
+  shipT: number;
+  sunT: number;
   shipX: number;
   shipScale: number;
   particleColor: [number, number, number];
@@ -67,6 +70,9 @@ export function createMutableClimateState(): MutableClimateState {
     cliffLanterns: c.cliffLanterns,
     lanternIntensity: c.lanternIntensity,
     sailTint: [c.sailTint[0], c.sailTint[1], c.sailTint[2]],
+    islandT: c.islandT,
+    shipT: c.shipT,
+    sunT: c.sunT,
     shipX: c.shipX,
     shipScale: c.shipScale,
     particleColor: [c.particleColor[0], c.particleColor[1], c.particleColor[2]],
@@ -128,6 +134,9 @@ export function interpolateClimate(
   out.lanternIntensity = a.lanternIntensity + (b.lanternIntensity - a.lanternIntensity) * t;
 
   lerpVec3(out.sailTint, a.sailTint, b.sailTint, t);
+  out.islandT = a.islandT + (b.islandT - a.islandT) * t;
+  out.shipT = a.shipT + (b.shipT - a.shipT) * t;
+  out.sunT = a.sunT + (b.sunT - a.sunT) * t;
   out.shipX = a.shipX + (b.shipX - a.shipX) * t;
   out.shipScale = a.shipScale + (b.shipScale - a.shipScale) * t;
 

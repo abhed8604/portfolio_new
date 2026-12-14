@@ -39,7 +39,8 @@ void main() {
   vWaterlineY = waterline;
 
   float effectiveAspect = min(uAspect, 2.15);
-  float shipH = (uLayoutMode > 1.5 ? 0.35 : (uLayoutMode > 0.5 ? 0.28 : 0.25)) * uShipScale;
+  float baseShipH = uLayoutMode > 2.5 ? 0.34 : (uLayoutMode > 1.5 ? 0.35 : (uLayoutMode > 0.5 ? 0.28 : 0.25));
+  float shipH = baseShipH * uShipScale;
   float shipW = shipH * uShipAspect / max(0.25, effectiveAspect);
 
   // Layer 4 midground depth: 0.85x pointer parallax + scroll velocity forward surge

@@ -20,6 +20,7 @@ uniform float uVignetteStrength;
 uniform float uLayoutMode;
 uniform float uContentEdgeX;
 uniform float uHorizonY;
+uniform float uChapterProgress;
 uniform float uUiScrim;
 uniform float uChartRoom;
 uniform float uReveal;
@@ -32,14 +33,14 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
-// Chroma-preserving filmic luminance curve (avoids pale pastel desaturation in Wano/Dawn skies)
+// Chroma-preserving filmic luminance curve (vibrant highlights & midtone saturation)
 vec3 chromaToneMap(vec3 hdr) {
   float luma = max(0.0001, dot(hdr, vec3(0.2126, 0.7152, 0.0722)));
-  float targetLuma = luma / (1.0 + luma * 0.42);
+  float targetLuma = luma / (1.0 + luma * 0.36);
   vec3 mapped = hdr * (targetLuma / luma);
-  float coreWhiten = smoothstep(2.4, 6.2, luma) * 0.08;
+  float coreWhiten = smoothstep(2.6, 6.5, luma) * 0.07;
   mapped = mix(mapped, vec3(min(targetLuma, 1.0)), coreWhiten);
-  return pow(clamp(mapped, 0.0, 1.0), vec3(1.06));
+  return pow(clamp(mapped, 0.0, 1.0), vec3(1.03));
 }
 
 void main() {
@@ -54,18 +55,18 @@ void main() {
   float dotRadius = mix(uDotMinRadius, uDotMaxRadius, clamp(luma, 0.0, 1.0));
   float dotMask = 1.0 - smoothstep(dotRadius - uDotEdgeSoftness, dotRadius + uDotEdgeSoftness, dist);
 
-  // Compute spatial text-zone mask BEFORE dot contrast so screen-door shimmer softens behind DOM prose
-  float isWide = step(1.5, uLayoutMode);
-  float isTablet = step(0.5, uLayoutMode) * (1.0 - isWide);
-  float wideMask = smoothstep(uContentEdgeX + 0.14, uContentEdgeX * 0.22, vUv.x);
-  float tabletMask = smoothstep(0.28, 0.86, vUv.y);
-  float mobileMask = smoothstep(0.26, 0.84, vUv.y);
-  float tallMask = mix(mobileMask, tabletMask, isTablet);
-  float textZone = mix(tallMask, wideMask, isWide) * clamp(uUiScrim, 0.0, 1.0);
+  // Subtle wide edge gradient: left side on desktop/landscape, top side on mobile/tablet
+  float isSplit = step(1.5, uLayoutMode);
+  float isLandscape = step(2.5, uLayoutMode);
+  float isTablet = step(0.5, uLayoutMode) * (1.0 - isSplit);
+  float wideEnd = max(0.56, uContentEdgeX + 0.14);
+  float wideMask = smoothstep(wideEnd, 0.04, vUv.x);
+  float tallMask = smoothstep(0.28, 0.92, vUv.y);
+  float textZone = mix(tallMask, wideMask, isSplit) * clamp(uUiScrim, 0.0, 1.0);
 
-  float soften = max(textZone * 0.55, clamp(uChartRoom, 0.0, 1.0) * 0.65);
-  float localGap = mix(uGapFloor, 0.42, soften);
-  float localPeak = mix(uDotPeak, 1.04, soften);
+  float soften = max(textZone * 0.22, clamp(uChartRoom, 0.0, 1.0) * 0.62);
+  float localGap = mix(uGapFloor, 0.26, soften);
+  float localPeak = mix(uDotPeak, 1.20, soften);
   vec3 dots = cellColor * mix(localGap, localPeak, dotMask);
 
   // Colored bloom halation blended AFTER dot mask & scaled per chapter
@@ -78,14 +79,18 @@ void main() {
   float mappedLuma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   vec3 vivid = clamp(mix(vec3(mappedLuma), mapped, uSaturationBoost), 0.0, 1.0);
 
-  // Dynamic UI contrast zone in the shader itself (smoothly relaxes to 0 in Scene View)
+  // Subtle cool-navy edge gradient (very gentle dimming behind left desktop / top mobile region)
   vec2 centered = vUv - 0.5;
   float radialVig = dot(centered, centered) * uVignetteStrength * 1.90;
-  float scrimStrength = isWide > 0.5
-    ? wideMask * 0.56
-    : (isTablet > 0.5 ? tabletMask * 0.54 : mobileMask * 0.60);
+  float textMask = isSplit > 0.5 ? wideMask : tallMask;
+  float baseScrim = isLandscape > 0.5
+    ? wideMask * 0.22
+    : (isSplit > 0.5 ? wideMask * 0.22 : (isTablet > 0.5 ? tallMask * 0.24 : tallMask * 0.25));
+  float dawnBoost = (1.0 - smoothstep(0.0, 0.75, uChapterProgress)) * 0.05 * textMask;
+  float scrimStrength = min(0.30, baseScrim + dawnBoost);
   float scrimFactor = scrimStrength * clamp(uUiScrim, 0.0, 1.0) * (1.0 - clamp(uChartRoom, 0.0, 1.0));
-  vivid *= max(0.0, 1.0 - radialVig - scrimFactor);
+  vec3 scrimAtten = mix(vec3(1.0), vec3(0.42, 0.48, 0.60), scrimFactor);
+  vivid *= max(0.0, 1.0 - radialVig) * scrimAtten;
 
   // Calm midnight-navy nautical blueprint overlay when reading a Ship's Log case study
   if (uChartRoom > 0.005) {

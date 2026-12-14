@@ -173,7 +173,7 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
 
   const article = document.createElement('main');
   article.id = 'case-study-main';
-  article.className = 'w-full max-w-[680px] space-y-6 sm:space-y-8';
+  article.className = 'w-full min-w-0 max-w-[680px] space-y-6 sm:space-y-8';
 
   // Hero Summary & Compact 3-Column KPI Strip (keeps Section 01 visible above fold on 390px)
   const heroCard = document.createElement('section');
@@ -224,14 +224,29 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
   heroCard.append(eyebrow, h1, intro, kpiGrid, tagsRow);
   article.append(heroCard);
 
-  // Mobile/Tablet (<1024px) horizontal jump pill bar
+  // Mobile/Tablet (<1024px) 3x2 jump pill grid (zero horizontal overflow)
   const mobileJumpBar = document.createElement('nav');
   mobileJumpBar.setAttribute('aria-label', 'Jump to section');
   mobileJumpBar.className =
-    'flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden';
+    'grid grid-cols-3 gap-1.5 lg:hidden';
   article.append(mobileJumpBar);
 
-  const sectionAnchors: { id: string; shortTag: string; label: string; el: HTMLElement }[] = [];
+  const sectionAnchors: {
+    id: string;
+    shortTag: string;
+    shortLabel: string;
+    label: string;
+    el: HTMLElement;
+  }[] = [];
+
+  const SHORT_LOG_LABELS: Record<string, string> = {
+    '01': '01 Problem',
+    '02': '02 Data',
+    '03': '03 Method',
+    '04': '04 Results',
+    '05': '05 Limits',
+    '06': '06 Code',
+  };
 
   const createLogSection = (
     id: string,
@@ -240,7 +255,7 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
   ): HTMLElement => {
     const sec = document.createElement('section');
     sec.id = id;
-    sec.className = 'surface-card rounded-xl p-5 sm:p-7 scroll-mt-20';
+    sec.className = 'surface-card min-w-0 rounded-xl p-5 sm:p-7 scroll-mt-20';
 
     const cap = document.createElement('p');
     cap.className = 'accent-warm-text font-mono text-xs tracking-[0.14em] uppercase';
@@ -251,7 +266,13 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
     h2.textContent = title;
 
     sec.append(cap, h2);
-    sectionAnchors.push({ id, shortTag: numTag, label: `${numTag} ${title}`, el: sec });
+    sectionAnchors.push({
+      id,
+      shortTag: numTag,
+      shortLabel: SHORT_LOG_LABELS[numTag] ?? `${numTag} ${title}`,
+      label: `${numTag} ${title}`,
+      el: sec,
+    });
     return sec;
   };
 
@@ -308,7 +329,7 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
 
   const codeWrap = document.createElement('div');
   codeWrap.className =
-    'mt-5 overflow-hidden rounded-lg border border-[rgba(244,240,230,0.16)] bg-[#070B12]';
+    'mt-5 min-w-0 overflow-hidden rounded-lg border border-[rgba(244,240,230,0.16)] bg-[#070B12]';
   const codeHeader = document.createElement('div');
   codeHeader.className =
     'flex items-center justify-between gap-2 border-b border-[rgba(244,240,230,0.12)] px-4 py-2 font-mono text-xs';
@@ -352,6 +373,7 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
   pre.className =
     'overflow-x-auto whitespace-pre p-4 font-mono text-xs leading-relaxed text-[#E7E3D8]';
   const codeEl = document.createElement('code');
+  codeEl.className = 'block w-max min-w-full whitespace-pre';
   renderHighlightedCode(codeEl, cs.codeSnippet, cs.codeLanguage);
   pre.append(codeEl);
   codeWrap.append(codeHeader, pre);
@@ -408,9 +430,17 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
 
   const tableWrap = document.createElement('div');
   tableWrap.className =
-    'mt-4 hidden overflow-x-auto rounded-lg border border-[rgba(244,240,230,0.14)] bg-[rgba(7,11,18,0.82)] sm:block';
+    'mt-4 hidden overflow-hidden rounded-lg border border-[rgba(244,240,230,0.14)] bg-[rgba(7,11,18,0.82)] sm:block';
   const table = document.createElement('table');
-  table.className = 'w-full min-w-[480px] border-collapse text-left font-mono text-xs';
+  table.className = 'w-full table-fixed border-collapse text-left font-mono text-xs';
+
+  const colgroup = document.createElement('colgroup');
+  for (const wClass of ['w-[22%]', 'w-[26%]', 'w-[26%]', 'w-[26%]']) {
+    const col = document.createElement('col');
+    col.className = wClass;
+    colgroup.append(col);
+  }
+  table.append(colgroup);
 
   const thead = document.createElement('thead');
   const headRow = document.createElement('tr');
@@ -430,19 +460,19 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
     tr.className = 'border-b border-[rgba(244,240,230,0.08)] last:border-b-0';
 
     const tdMetric = document.createElement('td');
-    tdMetric.className = 'ink-primary px-3.5 py-3 font-medium';
+    tdMetric.className = 'ink-primary break-words px-3.5 py-3 align-top font-medium';
     tdMetric.textContent = row.metric;
 
     const tdBase = document.createElement('td');
-    tdBase.className = 'ink-secondary px-3.5 py-3';
+    tdBase.className = 'ink-secondary break-words px-3.5 py-3 align-top';
     tdBase.textContent = row.baseline;
 
     const tdRes = document.createElement('td');
-    tdRes.className = 'ink-primary px-3.5 py-3';
+    tdRes.className = 'ink-primary break-words px-3.5 py-3 align-top';
     tdRes.textContent = row.result;
 
     const tdDelta = document.createElement('td');
-    tdDelta.className = 'accent-warm-text kpi-num px-3.5 py-3 font-semibold';
+    tdDelta.className = 'accent-warm-text kpi-num break-words px-3.5 py-3 align-top font-semibold';
     tdDelta.textContent = row.delta;
 
     tr.append(tdMetric, tdBase, tdRes, tdDelta);
@@ -562,7 +592,7 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
   const specDl = document.createElement('dl');
   specDl.className = 'mt-3.5 space-y-3 text-xs';
   const specRows: readonly [string, string][] = [
-    ['Role / Scope', 'Data Analyst & ML Engineer'],
+    ['Role / Scope', cs.roleScope],
     ['Dataset', cs.datasetMeta],
     ['Date', cs.timeframeMeta],
   ];
@@ -614,21 +644,23 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
     tocButtons.forEach((btn, idx) => {
       const active = idx === activeIdx;
       btn.className = active
-        ? 'w-full cursor-pointer rounded-md border-l-2 border-[#E2B96F] bg-white/[0.06] px-2.5 py-1.5 text-left font-mono text-xs font-semibold text-[#F4F0E6] transition-colors'
-        : 'ink-secondary w-full cursor-pointer rounded-md border-l-2 border-transparent px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-white/6 hover:text-[#F4F0E6]';
+        ? 'log-toc-btn w-full cursor-pointer rounded-md border-l-2 border-[#E2B96F] bg-white/[0.06] px-2.5 py-1.5 text-left font-mono text-xs font-semibold text-[#F4F0E6] transition-colors'
+        : 'log-toc-btn ink-secondary w-full cursor-pointer rounded-md border-l-2 border-transparent px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-white/6 hover:text-[#F4F0E6]';
     });
     jumpButtons.forEach((btn, idx) => {
       const active = idx === activeIdx;
       btn.className = active
-        ? 'shrink-0 cursor-pointer rounded-md border border-[#E2B96F]/60 bg-[#E2B96F]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#E2B96F]'
-        : 'surface-pill ink-secondary shrink-0 cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs';
+        ? 'cursor-pointer truncate rounded-lg border border-[#E2B96F]/70 bg-[#E2B96F]/10 px-2.5 py-2 text-center font-mono text-[11px] font-semibold text-[#E2B96F] transition-colors'
+        : 'ink-secondary cursor-pointer truncate rounded-lg border border-white/12 bg-[rgba(9,13,21,0.88)] px-2.5 py-2 text-center font-mono text-[11px] transition-colors hover:border-[#E2B96F]/45 hover:text-[#F4F0E6]';
     });
   };
 
-  sectionAnchors.forEach((anchor, idx) => {
+  sectionAnchors.forEach((anchor) => {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.className =
+      'log-toc-btn ink-secondary w-full cursor-pointer rounded-md border-l-2 border-transparent px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-white/6 hover:text-[#F4F0E6]';
     btn.textContent = anchor.label;
     btn.addEventListener('click', () => {
       anchor.el.scrollIntoView({
@@ -642,7 +674,9 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
 
     const jumpBtn = document.createElement('button');
     jumpBtn.type = 'button';
-    jumpBtn.textContent = anchor.label;
+    jumpBtn.className =
+      'ink-secondary cursor-pointer truncate rounded-lg border border-white/12 bg-[rgba(9,13,21,0.88)] px-2.5 py-2 text-center font-mono text-[11px] transition-colors hover:border-[#E2B96F]/45 hover:text-[#F4F0E6]';
+    jumpBtn.textContent = anchor.shortLabel;
     jumpBtn.addEventListener('click', () => {
       anchor.el.scrollIntoView({
         behavior: reducedMotion ? 'auto' : 'smooth',
@@ -651,9 +685,11 @@ export function createCaseStudyView(options: CaseStudyOptions): CaseStudyHandle 
     });
     mobileJumpBar.append(jumpBtn);
     jumpButtons.push(jumpBtn);
-
-    if (idx === 0) setActiveAnchor(0);
   });
+
+  if (sectionAnchors.length > 0) {
+    setActiveAnchor(0);
+  }
 
   tocCard.append(tocList);
   aside.append(specCard, tocCard);

@@ -169,7 +169,7 @@ function buildMedallionFull(svg: SVGSVGElement): void {
   const defaultReadout = 'Gold Star Schema · 40% faster BI';
   const readout = addFooterReadout(
     svg,
-    'Slate: Raw   ·   Cyan: Transform   ·   Brass: Gold Views',
+    'Tables: dim_customers · dim_products · fact_sales',
     defaultReadout,
   );
 
@@ -759,7 +759,7 @@ function buildInventoryFull(svg: SVGSVGElement): void {
   const defaultReadout = 'Caps: $6,000 · 350 sq. ft.';
   const readout = addFooterReadout(
     svg,
-    'Slate Dashed: Heuristic   ·   Cyan Solid: PuLP LP',
+    'Dashed: Heuristic · Solid: 25-Seg PuLP LP',
     defaultReadout,
   );
 

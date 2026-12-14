@@ -28,10 +28,13 @@ export function createContactSection(
   contactSection.dataset.chapter = '4';
   contactSection.style.setProperty('--reveal-index', '3');
   contactSection.className =
-    'short-laptop-section reveal-section min-h-[100dvh] pt-24 pb-32 md:pb-28 lg:pt-28 lg:pb-28';
+    'short-laptop-section reveal-section pt-16 pb-32 md:pb-28 lg:pt-20 lg:pb-28';
+
+  const contactBody = document.createElement('div');
+  contactBody.dataset.chapterBody = '';
 
   const headingWrap = document.createElement('div');
-  headingWrap.className = 'mb-4';
+  headingWrap.className = 'section-hdr mb-4';
   const cap = document.createElement('p');
   cap.className =
     'accent-warm-text hero-copy-shadow font-mono text-xs font-medium tracking-[0.14em] uppercase';
@@ -41,7 +44,7 @@ export function createContactSection(
     'font-display type-h2 hero-copy-shadow ink-primary mt-1.5 font-semibold tracking-tight [text-wrap:balance]';
   h2.textContent = 'Get in Touch';
   headingWrap.append(cap, h2);
-  contactSection.append(headingWrap);
+  contactBody.append(headingWrap);
 
   const contactCard = document.createElement('div');
   contactCard.className = 'surface-card short-laptop-card rounded-xl p-4 sm:p-5';
@@ -190,7 +193,7 @@ export function createContactSection(
       control.rows = 3;
       if (opts.minLength) control.minLength = opts.minLength;
       control.className =
-        'field-control short-laptop-textarea min-h-20 resize-y rounded-lg px-3 py-2 text-base sm:text-sm';
+        'field-control short-laptop-textarea min-h-20 resize-none rounded-lg px-3 py-2 text-base sm:text-sm';
     }
 
     const err = document.createElement('p');
@@ -384,10 +387,10 @@ export function createContactSection(
 
   contactCard.append(introLine, actionStack, form);
 
-  // Quiet minimal footer closing the voyage cleanly above the bottom dock
+  // Low-profile dark footer bar so text stays legible over Calm Belt water sparkles
   const footer = document.createElement('footer');
   footer.className =
-    'hero-copy-shadow mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(244,240,230,0.12)] pt-4 pb-2 font-mono text-xs text-[#C4BEB2]';
+    'mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[rgba(9,13,21,0.78)] px-4 py-2.5 font-mono text-xs text-[#C4BEB2]';
 
   const footerMeta = document.createElement('p');
   footerMeta.className = 'flex flex-wrap items-center gap-x-2.5 gap-y-1';
@@ -417,7 +420,8 @@ export function createContactSection(
   }
 
   footer.append(footerMeta, backToTopLink);
-  contactSection.append(contactCard, footer);
+  contactBody.append(contactCard);
+  contactSection.append(contactBody, footer);
 
   return {
     element: contactSection,

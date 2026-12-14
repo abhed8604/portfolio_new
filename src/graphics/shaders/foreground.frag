@@ -54,19 +54,24 @@ void main() {
     discard;
   }
 
-  float isWide = step(1.5, uLayoutMode);
+  float isSplit = step(1.5, uLayoutMode);
+  float isLandscape = step(2.5, uLayoutMode);
+  float isDesktop = isSplit * (1.0 - isLandscape);
   vec2 foreParallax = uPointer * 0.0208;
-  float fgW = isWide > 0.5 ? 0.44 : 0.40;
+  float fgW = isDesktop > 0.5 ? 0.44 : (isLandscape > 0.5 ? 0.34 : 0.40);
   float fgH = fgW * uAspect / 1.6;
-  float maxH = isWide > 0.5 ? 0.50 : 0.22;
+  float maxH = isDesktop > 0.5 ? 0.50 : (isLandscape > 0.5 ? 0.42 : 0.22);
   if (fgH > maxH) {
     fgH = maxH;
     fgW = fgH * 1.6 / max(0.25, uAspect);
   }
 
+  // Overscan corner beyond (1, 1) so full cursor parallax never exposes a gap at right/top borders
+  const vec2 OVERSCAN = vec2(0.022, 0.022);
+  vec2 shift = clamp(vec2(foreParallax.x * 0.42, foreParallax.y * 0.28), -OVERSCAN, OVERSCAN);
   vec2 rel = vec2(
-    1.0 - (1.0 - vUv.x + foreParallax.x * 0.42) / max(0.001, fgW),
-    1.0 - (1.0 - vUv.y + foreParallax.y * 0.28) / max(0.001, fgH)
+    1.0 - ((1.0 + OVERSCAN.x - vUv.x) + shift.x) / max(0.001, fgW + OVERSCAN.x),
+    1.0 - ((1.0 + OVERSCAN.y - vUv.y) + shift.y) / max(0.001, fgH + OVERSCAN.y)
   );
 
   if (rel.x < 0.0 || rel.x > 1.0 || rel.y < 0.0 || rel.y > 1.0) {

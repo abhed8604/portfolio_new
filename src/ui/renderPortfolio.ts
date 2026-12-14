@@ -49,7 +49,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     onContactSignal,
   } = options;
   root.innerHTML = '';
-  document.documentElement.classList.remove('horizon-view', 'header-hidden', 'scene-chrome-idle');
+  document.documentElement.classList.remove('horizon-view', 'header-scrolled', 'scene-chrome-idle');
 
   // 2px fixed voyage progress hairline along very top viewport edge across all screens
   const progressBarEl = document.createElement('div');
@@ -60,7 +60,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
 
   // Centered 1440px track keeps left rail anchored cleanly on ultra-wide monitors
   const trackOuter = document.createElement('div');
-  trackOuter.className = 'mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10';
+  trackOuter.className = 'track-outer mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10';
 
   const main = document.createElement('main');
   main.id = 'main-content';
@@ -103,13 +103,19 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
         }
       }
     },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0.04 },
+    { rootMargin: '240px 0px 240px 0px', threshold: 0.01 },
   );
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const sec of revealSections) sec.classList.add('is-visible');
   } else {
-    for (const sec of revealSections) revealObserver.observe(sec);
+    for (const sec of revealSections) {
+      if (sec.getBoundingClientRect().top <= window.innerHeight + 240) {
+        sec.classList.add('is-visible');
+      } else {
+        revealObserver.observe(sec);
+      }
+    }
   }
 
   const markRevealInstant = (): void => {

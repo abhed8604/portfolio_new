@@ -26,6 +26,7 @@ export interface CaseStudyComparisonRow {
 
 export interface ProjectCaseStudy {
   readonly readingTime: string;
+  readonly roleScope: string;
   readonly kpis: readonly [CaseStudyKpi, CaseStudyKpi, CaseStudyKpi];
   readonly datasetMeta: string;
   readonly timeframeMeta: string;
@@ -187,10 +188,11 @@ export const PROJECTS: readonly ProjectEntry[] = [
     repoUrl: 'https://github.com/abhed8604/sql-data-warehouse-project',
     caseStudy: {
       readingTime: '4 min log',
+      roleScope: 'Data Engineering & BI',
       kpis: [
         { numeral: '40%', label: 'Lower Latency' },
-        { numeral: '78.8K+', label: 'Unified ERP & CRM Rows' },
-        { numeral: '15+', label: 'Recurring Power BI KPIs' },
+        { numeral: '78.8K+', label: 'Unified Rows' },
+        { numeral: '15+', label: 'Power BI KPIs' },
       ],
       datasetMeta: 'ERP + CRM CSV Extracts (18,484 customers · 60,398+ sales rows)',
       timeframeMeta: 'Dec 2025',
@@ -288,10 +290,11 @@ WHEN NOT MATCHED BY TARGET THEN
     repoUrl: 'https://github.com/abhed8604?tab=repositories',
     caseStudy: {
       readingTime: '5 min log',
+      roleScope: 'Statistical Modeling & ML',
       kpis: [
-        { numeral: '0.837', label: 'Random Forest ROC-AUC' },
-        { numeral: '74.9%', label: 'Held-Out Churn Recall' },
-        { numeral: '7,032', label: 'Audited Customer Accounts' },
+        { numeral: '0.837', label: 'ROC-AUC' },
+        { numeral: '74.9%', label: 'Churn Recall' },
+        { numeral: '7,032', label: 'Audited Accounts' },
       ],
       datasetMeta: '7,032 Telecom Subscription Records (26.5% overall churn)',
       timeframeMeta: 'Feb 2026',
@@ -390,10 +393,11 @@ explainer = shap.TreeExplainer(rf_pipeline.named_steps["clf"])`,
     repoUrl: 'https://github.com/abhed8604?tab=repositories',
     caseStudy: {
       readingTime: '6 min log · Flagship',
+      roleScope: 'Operations Research & LP',
       kpis: [
-        { numeral: '+9.9%', label: 'Weekly Expected Profit ($30K+/yr)' },
-        { numeral: '65.8%', label: 'Service Level (+15.9 pp)' },
-        { numeral: '+7.3%', label: '5th-Percentile Tail Profit' },
+        { numeral: '+9.9%', label: 'Weekly Profit' },
+        { numeral: '65.8%', label: 'Service Level' },
+        { numeral: '+7.3%', label: 'P5 Tail Profit' },
       ],
       datasetMeta: '6 Core SKUs · 5,000 Monte Carlo Demand Weeks',
       timeframeMeta: 'Jun 2026',

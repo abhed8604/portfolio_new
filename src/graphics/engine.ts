@@ -79,6 +79,8 @@ interface SceneBgUniforms {
   readonly uIslandAspectB: WebGLUniformLocation | null;
   readonly uIslandPanA: WebGLUniformLocation | null;
   readonly uIslandPanB: WebGLUniformLocation | null;
+  readonly uIslandCenterXA: WebGLUniformLocation | null;
+  readonly uIslandCenterXB: WebGLUniformLocation | null;
   readonly uIslandOpacityA: WebGLUniformLocation | null;
   readonly uIslandOpacityB: WebGLUniformLocation | null;
   readonly uClimateBlend: WebGLUniformLocation | null;
@@ -166,6 +168,7 @@ interface CompositeUniforms {
   readonly uLayoutMode: WebGLUniformLocation | null;
   readonly uContentEdgeX: WebGLUniformLocation | null;
   readonly uHorizonY: WebGLUniformLocation | null;
+  readonly uChapterProgress: WebGLUniformLocation | null;
   readonly uUiScrim: WebGLUniformLocation | null;
   readonly uChartRoom: WebGLUniformLocation | null;
   readonly uReveal: WebGLUniformLocation | null;
@@ -347,6 +350,8 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uIslandAspectB: gl.getUniformLocation(sceneBgProgram, 'uIslandAspectB'),
     uIslandPanA: gl.getUniformLocation(sceneBgProgram, 'uIslandPanA'),
     uIslandPanB: gl.getUniformLocation(sceneBgProgram, 'uIslandPanB'),
+    uIslandCenterXA: gl.getUniformLocation(sceneBgProgram, 'uIslandCenterXA'),
+    uIslandCenterXB: gl.getUniformLocation(sceneBgProgram, 'uIslandCenterXB'),
     uIslandOpacityA: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityA'),
     uIslandOpacityB: gl.getUniformLocation(sceneBgProgram, 'uIslandOpacityB'),
     uClimateBlend: gl.getUniformLocation(sceneBgProgram, 'uClimateBlend'),
@@ -434,6 +439,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uLayoutMode: gl.getUniformLocation(compositeProgram, 'uLayoutMode'),
     uContentEdgeX: gl.getUniformLocation(compositeProgram, 'uContentEdgeX'),
     uHorizonY: gl.getUniformLocation(compositeProgram, 'uHorizonY'),
+    uChapterProgress: gl.getUniformLocation(compositeProgram, 'uChapterProgress'),
     uUiScrim: gl.getUniformLocation(compositeProgram, 'uUiScrim'),
     uChartRoom: gl.getUniformLocation(compositeProgram, 'uChartRoom'),
     uReveal: gl.getUniformLocation(compositeProgram, 'uReveal'),
@@ -462,6 +468,7 @@ export class DotMatrixEngine {
   private readonly fgWeightsVec = new Float32Array(4);
   private readonly gridSizeVec = new Float32Array(2);
   private readonly blurDirVec = new Float32Array(2);
+  private readonly sunPosVec = new Float32Array(2);
 
   private uiScrimCurrent = 1;
   private uiScrimTarget = 1;
@@ -484,6 +491,7 @@ export class DotMatrixEngine {
 
   private rafId: number | null = null;
   private lastFrameTs = 0;
+  private lastDrawTs = 0;
   private simTime = 0;
 
   private constructor(
@@ -572,6 +580,49 @@ export class DotMatrixEngine {
       particleVbo,
       ...programs,
     };
+    this.uploadStaticUniforms();
+  }
+
+  private uploadStaticUniforms(): void {
+    const g = this.gpu;
+    if (!g) return;
+    const gl = this.gl;
+
+    gl.useProgram(g.sceneBg.program);
+    gl.uniform1i(g.sceneBg.uIslandTexA, 0);
+    gl.uniform1i(g.sceneBg.uIslandTexB, 1);
+
+    gl.useProgram(g.ship.program);
+    gl.uniform1i(g.ship.uShipTex, 0);
+
+    gl.useProgram(g.foreground.program);
+    gl.uniform1i(g.foreground.uFgTexDawn, 0);
+    gl.uniform1i(g.foreground.uFgTexCanals, 1);
+    gl.uniform1i(g.foreground.uFgTexSakura, 2);
+    gl.uniform1i(g.foreground.uFgTexDrum, 3);
+
+    gl.useProgram(g.bloomThreshold.program);
+    gl.uniform1i(g.bloomThreshold.uSceneTex, 0);
+    gl.uniform1f(
+      g.bloomThreshold.uThreshold,
+      g.fbo.isHDR ? TUNING.bloomThresholdHDR : TUNING.bloomThresholdLDR,
+    );
+
+    gl.useProgram(g.bloomBlur.program);
+    gl.uniform1i(g.bloomBlur.uSourceTex, 0);
+
+    gl.useProgram(g.composite.program);
+    gl.uniform1i(g.composite.uSceneTex, 0);
+    gl.uniform1i(g.composite.uBloomHalfTex, 1);
+    gl.uniform1i(g.composite.uBloomQuarterTex, 2);
+    gl.uniform1f(g.composite.uDotMinRadius, TUNING.dotMinRadius);
+    gl.uniform1f(g.composite.uDotMaxRadius, TUNING.dotMaxRadius);
+    gl.uniform1f(g.composite.uDotEdgeSoftness, TUNING.dotEdgeSoftness);
+    gl.uniform1f(g.composite.uGapFloor, TUNING.gapFloor);
+    gl.uniform1f(g.composite.uDotPeak, TUNING.dotPeak);
+    gl.uniform1f(g.composite.uBloomIntensity, TUNING.bloomIntensity);
+    gl.uniform1f(g.composite.uSaturationBoost, TUNING.saturationBoost);
+    gl.uniform1f(g.composite.uVignetteStrength, TUNING.vignetteStrength);
   }
 
   private disposeGpuResources(): void {
@@ -706,10 +757,30 @@ export class DotMatrixEngine {
     };
   }
 
+  private resolveLayoutMode(): number {
+    const aspect = this.cssW / Math.max(1, this.cssH);
+    const isLandscape = this.cssW >= 560 && this.cssH <= 540 && aspect >= 1.35;
+    const isDesktop = this.cssW >= 1024 && this.cssH > 540 && aspect >= 1.1;
+    const isTablet = this.cssW >= 768 && !isDesktop && !isLandscape;
+    return isLandscape ? 3.0 : isDesktop ? 2.0 : isTablet ? 1.0 : 0.0;
+  }
+
   private syncViewportSize(): void {
     this.cssW = Math.max(1, window.innerWidth);
     this.cssH = Math.max(1, window.innerHeight);
-    this.dpr = Math.min(window.devicePixelRatio || 1, TUNING.maxDpr);
+
+    const layoutMode = this.resolveLayoutMode();
+    document.documentElement.dataset.layout =
+      layoutMode > 2.5
+        ? 'mobile-landscape'
+        : layoutMode > 1.5
+          ? 'desktop-wide'
+          : layoutMode > 0.5
+            ? 'tablet-portrait'
+            : 'mobile-portrait';
+
+    const maxDpr = layoutMode === 0 || layoutMode === 3 ? TUNING.maxDprMobile : TUNING.maxDprDesktop;
+    this.dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 
     const backingW = Math.max(1, Math.round(this.cssW * this.dpr));
     const backingH = Math.max(1, Math.round(this.cssH * this.dpr));
@@ -725,7 +796,9 @@ export class DotMatrixEngine {
     if (this.rafId !== null || this.disposed || this.contextLost || !this.motionEnabled) {
       return;
     }
-    this.lastFrameTs = performance.now();
+    const now = performance.now();
+    this.lastFrameTs = now;
+    this.lastDrawTs = 0;
     this.rafId = requestAnimationFrame(this.tick);
   }
 
@@ -741,6 +814,15 @@ export class DotMatrixEngine {
     if (this.disposed || this.contextLost || !this.motionEnabled || document.hidden) {
       return;
     }
+
+    const inSettledChartRoom =
+      this.chartRoomCurrent > 0.98 && Math.abs(this.chartRoomTarget - this.chartRoomCurrent) < 0.002;
+    const minFrameMs = inSettledChartRoom ? 41.0 : 1000 / TUNING.targetFps - 0.8;
+    if (this.lastDrawTs > 0 && now - this.lastDrawTs < minFrameMs) {
+      this.rafId = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.lastDrawTs = now;
 
     const dt = Math.min(0.05, Math.max(0, (now - this.lastFrameTs) * 0.001));
     this.lastFrameTs = now;
@@ -791,29 +873,53 @@ export class DotMatrixEngine {
 
     const gl = this.gl;
     const m = g.fbo.gridMetrics;
-    const aspect = this.cssW / this.cssH;
-    const layoutMode =
-      this.cssW >= 1024 && aspect >= 1.1 ? 2.0 : this.cssW >= 768 ? 1.0 : 0.0;
-    const isShortLaptop = layoutMode > 1.5 && this.cssH <= 780;
-    const horizonY =
-      layoutMode > 1.5
+    const aspect = this.cssW / Math.max(1, this.cssH);
+    const layoutMode = this.resolveLayoutMode();
+    const isLandscape = layoutMode > 2.5;
+    const isDesktop = layoutMode > 1.5 && !isLandscape;
+    const isSplitLayout = layoutMode > 1.5;
+    const isShortLaptop = isDesktop && this.cssH <= 780;
+
+    const horizonY = isLandscape
+      ? TUNING.horizonYLandscape
+      : isDesktop
         ? isShortLaptop
           ? TUNING.horizonYShort
           : TUNING.horizonY
         : layoutMode > 0.5
           ? TUNING.horizonYTablet
           : TUNING.horizonYMobile;
-    const defaultEdgeX =
-      layoutMode > 1.5
+
+    const defaultEdgeX = isLandscape
+      ? Math.min(0.55, Math.max(0.45, Math.min(420, Math.max(300, this.cssW * 0.52)) / Math.max(1, this.cssW)))
+      : isDesktop
         ? Math.min(0.54, (Math.max(0, (this.cssW - 1440) * 0.5) + 600) / Math.max(1, this.cssW))
         : 0.5;
     const contentEdgeX = this.contentEdgeXOverride > 0 ? this.contentEdgeXOverride : defaultEdgeX;
+
+    const oceanStart = contentEdgeX;
+    const oceanSpan = Math.max(0.32, 1.0 - oceanStart);
+    const oceanX = (t: number): number => oceanStart + oceanSpan * t;
 
     const c = this.activeClimate;
     const presetA = CLIMATES[this.climateA];
     const presetB = CLIMATES[this.climateB];
     const islandA = g.textures.islands[this.climateA];
     const islandB = g.textures.islands[this.climateB];
+
+    const islandCenterXA = isLandscape
+      ? oceanX(0.56)
+      : isDesktop
+        ? oceanX(presetA.islandT)
+        : 0.54;
+    const islandCenterXB = isLandscape
+      ? oceanX(0.56)
+      : isDesktop
+        ? oceanX(presetB.islandT)
+        : 0.54;
+
+    this.sunPosVec[0] = isSplitLayout ? oceanX(c.sunT) : c.sunPos[0];
+    this.sunPosVec[1] = c.sunPos[1];
 
     // Single-eased quintic blend from chapter controller keeps all layers in phase
     const blend = this.climateBlend;
@@ -877,22 +983,24 @@ export class DotMatrixEngine {
     gl.uniform1f(bg.uChapterIndexB, this.climateB);
 
     gl.uniform3fv(bg.uSunColor, c.sunColor);
-    gl.uniform2fv(bg.uSunPos, c.sunPos);
+    gl.uniform2fv(bg.uSunPos, this.sunPosVec);
     gl.uniform1f(bg.uBeamIntensity, c.beamIntensity);
     gl.uniform1f(bg.uStarIntensity, c.starIntensity);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, islandA.texture);
-    gl.uniform1i(bg.uIslandTexA, 0);
     gl.uniform1f(bg.uIslandAspectA, islandA.aspect);
     gl.uniform1f(bg.uIslandPanA, panA);
+    gl.uniform1f(bg.uIslandCenterXA, islandCenterXA);
     gl.uniform1f(bg.uIslandOpacityA, opacityA);
 
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, islandB.texture);
-    gl.uniform1i(bg.uIslandTexB, 1);
+    if (opacityB > 0.005) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, islandB.texture);
+    }
     gl.uniform1f(bg.uIslandAspectB, islandB.aspect);
     gl.uniform1f(bg.uIslandPanB, panB);
+    gl.uniform1f(bg.uIslandCenterXB, islandCenterXB);
     gl.uniform1f(bg.uIslandOpacityB, opacityB);
     gl.uniform1f(bg.uClimateBlend, this.climateBlend);
 
@@ -905,13 +1013,19 @@ export class DotMatrixEngine {
     const sh = g.ship;
     const shipTex = g.textures.ship;
     const localDrift = (this.chapterLocalProgress - 0.5) * 0.05;
-    const desktopShipX = Math.max(contentEdgeX + 0.14, c.shipX) + localDrift;
-    const shipX =
-      layoutMode > 1.5
-        ? desktopShipX
-        : (layoutMode > 0.5 ? TUNING.shipTabletX : TUNING.shipMobileX) + (c.shipX - 0.71) * 0.35 + localDrift * 0.6;
-    const shipWaterlineY =
-      layoutMode > 1.5
+    const rawSplitShipX = isLandscape
+      ? oceanX(Math.min(0.72, Math.max(0.34, c.shipT)))
+      : oceanX(c.shipT);
+    const rawPortraitShipX =
+      (layoutMode > 0.5 ? TUNING.shipTabletX : TUNING.shipMobileX) + (c.shipX - 0.68) * 0.25;
+    const unclampedShipX = (isSplitLayout ? rawSplitShipX : rawPortraitShipX) + localDrift * (isSplitLayout ? 1 : 0.6);
+    const shipX = isSplitLayout
+      ? Math.min(0.91, Math.max(oceanStart + 0.11, unclampedShipX))
+      : unclampedShipX;
+    const shipScale = isLandscape ? 0.82 : c.shipScale;
+    const shipWaterlineY = isLandscape
+      ? TUNING.shipWaterlineYLandscape
+      : isDesktop
         ? isShortLaptop
           ? TUNING.shipWaterlineYShort
           : TUNING.shipWaterlineY
@@ -927,18 +1041,17 @@ export class DotMatrixEngine {
     gl.uniform1f(sh.uBaseUvY, shipTex.baseUvY);
     gl.uniform1f(sh.uShipWaterlineY, shipWaterlineY);
     gl.uniform1f(sh.uShipX, shipX);
-    gl.uniform1f(sh.uShipScale, c.shipScale);
+    gl.uniform1f(sh.uShipScale, shipScale);
     gl.uniform1f(sh.uLayoutMode, layoutMode);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shipTex.texture);
-    gl.uniform1i(sh.uShipTex, 0);
 
     gl.uniform3fv(sh.uSkyHorizon, c.skyHorizon);
     gl.uniform3fv(sh.uWaterNear, c.waterNear);
     gl.uniform3fv(sh.uSailTint, c.sailTint);
     gl.uniform3fv(sh.uSunColor, c.sunColor);
-    gl.uniform2fv(sh.uSunPos, c.sunPos);
+    gl.uniform2fv(sh.uSunPos, this.sunPosVec);
     gl.uniform1f(sh.uLanternIntensity, c.lanternIntensity);
     gl.uniform1f(sh.uStarIntensity, c.starIntensity);
     gl.uniform1f(sh.uSignalPulse, this.signalPulseStrength);
@@ -956,26 +1069,28 @@ export class DotMatrixEngine {
     this.fgWeightsVec[2] = this.chapterWeightsVec[2];
     this.fgWeightsVec[3] = this.chapterWeightsVec[3];
     if (
+      this.chartRoomCurrent <= 0.98 &&
       fgOpacityScale > 0.01 &&
       this.fgWeightsVec[0] + this.fgWeightsVec[1] + this.fgWeightsVec[2] + this.fgWeightsVec[3] > 0.005
     ) {
       const fg = g.foreground;
       gl.useProgram(fg.program);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDawn.texture);
-      gl.uniform1i(fg.uFgTexDawn, 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgCanals.texture);
-      gl.uniform1i(fg.uFgTexCanals, 1);
-
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgSakura.texture);
-      gl.uniform1i(fg.uFgTexSakura, 2);
-
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDrum.texture);
-      gl.uniform1i(fg.uFgTexDrum, 3);
+      if (this.fgWeightsVec[0] > 0.005) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDawn.texture);
+      }
+      if (this.fgWeightsVec[1] > 0.005) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, g.textures.fgCanals.texture);
+      }
+      if (this.fgWeightsVec[2] > 0.005) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, g.textures.fgSakura.texture);
+      }
+      if (this.fgWeightsVec[3] > 0.005) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, g.textures.fgDrum.texture);
+      }
 
       gl.uniform1f(fg.uTime, timeSec);
       gl.uniform1f(fg.uAspect, aspect);
@@ -983,7 +1098,7 @@ export class DotMatrixEngine {
       gl.uniform1f(fg.uLayoutMode, layoutMode);
       gl.uniform4fv(fg.uFgWeights, this.fgWeightsVec);
       gl.uniform1f(fg.uOpacityScale, fgOpacityScale);
-      gl.uniform2fv(fg.uSunPos, c.sunPos);
+      gl.uniform2fv(fg.uSunPos, this.sunPosVec);
       gl.uniform3fv(fg.uSunColor, c.sunColor);
       gl.uniform3fv(fg.uRimTint, c.rimTint);
       gl.uniform3fv(fg.uSkyHorizon, c.skyHorizon);
@@ -1013,15 +1128,9 @@ export class DotMatrixEngine {
     gl.useProgram(g.bloomThreshold.program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, g.fbo.scene.texture);
-    gl.uniform1i(g.bloomThreshold.uSceneTex, 0);
-    gl.uniform1f(
-      g.bloomThreshold.uThreshold,
-      g.fbo.isHDR ? TUNING.bloomThresholdHDR : TUNING.bloomThresholdLDR,
-    );
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.useProgram(g.bloomBlur.program);
-    gl.uniform1i(g.bloomBlur.uSourceTex, 0);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.fbo.bloomHalfB.fbo);
     gl.viewport(0, 0, m.bloomHalfW, m.bloomHalfH);
@@ -1062,31 +1171,21 @@ export class DotMatrixEngine {
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, g.fbo.scene.texture);
-    gl.uniform1i(cp.uSceneTex, 0);
 
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomHalfA.texture);
-    gl.uniform1i(cp.uBloomHalfTex, 1);
 
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, g.fbo.bloomQuarterA.texture);
-    gl.uniform1i(cp.uBloomQuarterTex, 2);
 
     this.gridSizeVec[0] = m.gridW;
     this.gridSizeVec[1] = m.gridH;
     gl.uniform2fv(cp.uGridSize, this.gridSizeVec);
-    gl.uniform1f(cp.uDotMinRadius, TUNING.dotMinRadius);
-    gl.uniform1f(cp.uDotMaxRadius, TUNING.dotMaxRadius);
-    gl.uniform1f(cp.uDotEdgeSoftness, TUNING.dotEdgeSoftness);
-    gl.uniform1f(cp.uGapFloor, TUNING.gapFloor);
-    gl.uniform1f(cp.uDotPeak, TUNING.dotPeak);
-    gl.uniform1f(cp.uBloomIntensity, TUNING.bloomIntensity);
     gl.uniform1f(cp.uBloomScale, c.bloomScale);
-    gl.uniform1f(cp.uSaturationBoost, TUNING.saturationBoost);
-    gl.uniform1f(cp.uVignetteStrength, TUNING.vignetteStrength);
     gl.uniform1f(cp.uLayoutMode, layoutMode);
     gl.uniform1f(cp.uContentEdgeX, contentEdgeX);
     gl.uniform1f(cp.uHorizonY, horizonY);
+    gl.uniform1f(cp.uChapterProgress, this.climateA * (1 - blend) + this.climateB * blend);
     gl.uniform1f(cp.uUiScrim, this.uiScrimCurrent);
     gl.uniform1f(cp.uChartRoom, this.chartRoomCurrent);
     gl.uniform1f(cp.uReveal, this.revealCurrent);
