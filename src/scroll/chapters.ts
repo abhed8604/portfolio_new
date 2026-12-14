@@ -1,6 +1,5 @@
 import { CHAPTERS, type ChapterSectionId } from '../config/chapters';
 import type { ClimateIndex, DotMatrixEngine } from '../graphics/engine';
-import { TUNING } from '../graphics/tuning';
 
 export type NavSectionId = ChapterSectionId;
 
@@ -92,22 +91,32 @@ export function createChapterController(
     sec3Top = Math.max(sec2Top + 120, getDocumentOffsetTop(sections[3]));
     sec4Top = Math.max(sec3Top + 120, getDocumentOffsetTop(sections[4]));
 
-    // Tight transition bands settled just as a section heading enters upper-mid viewport
-    const lead = Math.min(vh * 0.14, 110);
-    const tail = Math.min(vh * 0.04, 34);
+    // Wide atmospheric crossfade window (~340px) while active UI chapter snaps at midpoint
+    const lead = Math.min(vh * 0.28, 240);
+    const tail = Math.min(vh * 0.12, 100);
     const maxProbe = maxScroll + vh * 0.52;
 
-    trans0Start = Math.max(vh * 0.52 + 24, sec1Top - lead);
-    trans0End = Math.min(maxProbe - 36, Math.max(trans0Start + 24, sec1Top + tail));
+    trans0Start = Math.max(vh * 0.42, sec1Top - lead);
+    trans0End = Math.min(maxProbe - 36, Math.max(trans0Start + 32, sec1Top + tail));
 
     trans1Start = Math.max(trans0End + 16, sec2Top - lead);
-    trans1End = Math.min(maxProbe - 24, Math.max(trans1Start + 24, sec2Top + tail));
+    trans1End = Math.min(maxProbe - 24, Math.max(trans1Start + 32, sec2Top + tail));
 
     trans2Start = Math.max(trans1End + 16, sec3Top - lead);
-    trans2End = Math.min(maxProbe - 12, Math.max(trans2Start + 24, sec3Top + tail));
+    trans2End = Math.min(maxProbe - 12, Math.max(trans2Start + 32, sec3Top + tail));
 
     trans3Start = Math.max(trans2End + 16, sec4Top - lead);
-    trans3End = Math.min(maxProbe, Math.max(trans3Start + 24, sec4Top + tail));
+    trans3End = Math.min(maxProbe, Math.max(trans3Start + 32, sec4Top + tail));
+
+    const firstSec = sections[0];
+    if (window.innerWidth >= 1024 && firstSec) {
+      const railRect = firstSec.getBoundingClientRect();
+      if (railRect.width > 0) {
+        engine.setContentEdgeX(railRect.right / Math.max(1, window.innerWidth));
+      }
+    } else {
+      engine.setContentEdgeX(0);
+    }
   }
 
   function resolveDominantChapter(y: number): ClimateIndex {
@@ -119,10 +128,10 @@ export function createChapterController(
       return 4;
     }
     const probeY = y + vh * 0.52;
-    if (probeY >= sec4Top) return 4;
-    if (probeY >= sec3Top) return 3;
-    if (probeY >= sec2Top) return 2;
-    if (probeY >= sec1Top) return 1;
+    if (probeY >= (trans3Start + trans3End) * 0.5) return 4;
+    if (probeY >= (trans2Start + trans2End) * 0.5) return 3;
+    if (probeY >= (trans1Start + trans1End) * 0.5) return 2;
+    if (probeY >= (trans0Start + trans0End) * 0.5) return 1;
     return 0;
   }
 
@@ -191,12 +200,29 @@ export function createChapterController(
     evaluateClimateProbe(y);
     evalDominant = resolveDominantChapter(targetY);
 
+    const vh = Math.max(1, window.innerHeight);
+    const probeY = y + vh * 0.52;
+    let localProgress = 0.5;
+    if (evalDominant === 0) {
+      localProgress = clamp(probeY / Math.max(1, trans0Start), 0, 1);
+    } else if (evalDominant === 1) {
+      localProgress = clamp((probeY - trans0End) / Math.max(1, trans1Start - trans0End), 0, 1);
+    } else if (evalDominant === 2) {
+      localProgress = clamp((probeY - trans1End) / Math.max(1, trans2Start - trans1End), 0, 1);
+    } else if (evalDominant === 3) {
+      localProgress = clamp((probeY - trans2End) / Math.max(1, trans3Start - trans2End), 0, 1);
+    } else {
+      localProgress = clamp((probeY - trans3End) / Math.max(1, maxScroll + vh - trans3End), 0, 1);
+    }
+
     const continuousChapter = evalPrimary + evalBlend;
-    const baseHeading = (continuousChapter - 2.0) * 20;
-    const scrollKick = clamp(vel * 0.24, -24, 24);
-    needleAngleDeg = clamp(baseHeading + scrollKick, -68, 68);
+    const baseHeading = continuousChapter * 72;
+    const scrollKick = clamp(vel * 0.18, -14, 14);
+    needleAngleDeg = baseHeading + scrollKick;
 
     engine.setScrollProgress(scrollProgress);
+    engine.setScrollVelocity(clamp(vel * 0.04, -1.2, 1.2));
+    engine.setChapterLocalProgress(localProgress);
     engine.setClimateState(evalPrimary, evalSecondary, evalBlend);
 
     const nextNavId = CHAPTERS[evalDominant].sectionId;
@@ -243,7 +269,7 @@ export function createChapterController(
 
     const diff = targetY - smoothY;
     const prevY = smoothY;
-    const alpha = 1 - Math.pow(1 - TUNING.scrollDamping, dt * 60);
+    const alpha = 1 - Math.exp(-8.5 * Math.min(dt, 0.05));
     smoothY += diff * alpha;
     velocity = smoothY - prevY;
 

@@ -14,11 +14,15 @@ uniform float uDotEdgeSoftness;
 uniform float uGapFloor;
 uniform float uDotPeak;
 uniform float uBloomIntensity;
+uniform float uBloomScale;
 uniform float uSaturationBoost;
 uniform float uVignetteStrength;
-uniform float uIsDesktop;
+uniform float uLayoutMode;
+uniform float uContentEdgeX;
+uniform float uHorizonY;
 uniform float uUiScrim;
 uniform float uChartRoom;
+uniform float uReveal;
 
 out vec4 fragColor;
 
@@ -50,13 +54,25 @@ void main() {
   float dotRadius = mix(uDotMinRadius, uDotMaxRadius, clamp(luma, 0.0, 1.0));
   float dotMask = 1.0 - smoothstep(dotRadius - uDotEdgeSoftness, dotRadius + uDotEdgeSoftness, dist);
 
-  vec3 dots = cellColor * mix(uGapFloor, uDotPeak, dotMask);
+  // Compute spatial text-zone mask BEFORE dot contrast so screen-door shimmer softens behind DOM prose
+  float isWide = step(1.5, uLayoutMode);
+  float isTablet = step(0.5, uLayoutMode) * (1.0 - isWide);
+  float wideMask = smoothstep(uContentEdgeX + 0.14, uContentEdgeX * 0.22, vUv.x);
+  float tabletMask = smoothstep(0.28, 0.86, vUv.y);
+  float mobileMask = smoothstep(0.26, 0.84, vUv.y);
+  float tallMask = mix(mobileMask, tabletMask, isTablet);
+  float textZone = mix(tallMask, wideMask, isWide) * clamp(uUiScrim, 0.0, 1.0);
 
-  // Colored bloom halation blended AFTER dot mask so bright lanterns/sakura/moon glow cleanly
+  float soften = max(textZone * 0.55, clamp(uChartRoom, 0.0, 1.0) * 0.65);
+  float localGap = mix(uGapFloor, 0.42, soften);
+  float localPeak = mix(uDotPeak, 1.04, soften);
+  vec3 dots = cellColor * mix(localGap, localPeak, dotMask);
+
+  // Colored bloom halation blended AFTER dot mask & scaled per chapter
   vec3 bloomHalf = texture(uBloomHalfTex, vUv).rgb;
   vec3 bloomQuarter = texture(uBloomQuarterTex, vUv).rgb;
   vec3 bloom = bloomHalf * 0.44 + bloomQuarter * 0.56;
-  vec3 hdr = dots + bloom * uBloomIntensity;
+  vec3 hdr = dots + bloom * (uBloomIntensity * uBloomScale);
 
   vec3 mapped = chromaToneMap(hdr);
   float mappedLuma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
@@ -65,9 +81,10 @@ void main() {
   // Dynamic UI contrast zone in the shader itself (smoothly relaxes to 0 in Scene View)
   vec2 centered = vUv - 0.5;
   float radialVig = dot(centered, centered) * uVignetteStrength * 1.90;
-  float desktopScrim = uIsDesktop > 0.5 ? smoothstep(0.54, 0.06, vUv.x) * 0.36 : 0.0;
-  float mobileScrim = uIsDesktop <= 0.5 ? 0.15 : 0.0;
-  float scrimFactor = (desktopScrim + mobileScrim) * clamp(uUiScrim, 0.0, 1.0) * (1.0 - clamp(uChartRoom, 0.0, 1.0));
+  float scrimStrength = isWide > 0.5
+    ? wideMask * 0.56
+    : (isTablet > 0.5 ? tabletMask * 0.54 : mobileMask * 0.60);
+  float scrimFactor = scrimStrength * clamp(uUiScrim, 0.0, 1.0) * (1.0 - clamp(uChartRoom, 0.0, 1.0));
   vivid *= max(0.0, 1.0 - radialVig - scrimFactor);
 
   // Calm midnight-navy nautical blueprint overlay when reading a Ship's Log case study
@@ -75,9 +92,16 @@ void main() {
     float gridX = smoothstep(0.988, 1.0, cos(vUv.x * 16.0 * 3.14159));
     float gridY = smoothstep(0.988, 1.0, cos(vUv.y * 10.0 * 3.14159));
     float chartLines = max(gridX, gridY);
-    vec3 calmed = vivid * vec3(0.20, 0.25, 0.34) + vec3(0.015, 0.032, 0.064);
-    calmed += vec3(0.07, 0.12, 0.17) * chartLines;
+    vec3 calmed = vivid * vec3(0.14, 0.18, 0.26) + vec3(0.015, 0.032, 0.064);
+    calmed += vec3(0.035, 0.06, 0.09) * chartLines;
     vivid = mix(vivid, calmed, clamp(uChartRoom, 0.0, 1.0));
+  }
+
+  // Smooth horizon-outward reveal on cold startup
+  if (uReveal < 0.999) {
+    float distFromHoriz = abs(vUv.y - uHorizonY);
+    float revealMask = smoothstep(uReveal * 1.15 - 0.35, uReveal * 1.15 + 0.05, 1.0 - distFromHoriz);
+    vivid = mix(vec3(0.035, 0.051, 0.082), vivid, clamp(revealMask + uReveal * 0.25, 0.0, 1.0));
   }
 
   // Triangular hash dither (~ +/- 0.5 / 255) eliminates 8-bit sky gradient banding

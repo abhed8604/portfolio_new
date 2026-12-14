@@ -18,9 +18,11 @@ export interface PortfolioUiHandle {
   readonly progressBarEl: HTMLElement;
   readonly needleEl: SVGSVGElement;
   readonly mobileNeedleEl: SVGSVGElement;
+  readonly isDockHoverActive: () => boolean;
   readonly setActiveChapter: (chapter: ClimateIndex, navId?: NavSectionId) => void;
   readonly setMotionState: (enabled: boolean) => void;
   readonly setVoyageVisible: (visible: boolean) => void;
+  readonly markRevealInstant: () => void;
   readonly dispose: () => void;
 }
 
@@ -56,10 +58,14 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     'accent-progress pointer-events-none fixed top-0 right-0 left-0 z-50 h-[2px] origin-left scale-x-0';
   root.append(progressBarEl);
 
+  // Centered 1440px track keeps left rail anchored cleanly on ultra-wide monitors
+  const trackOuter = document.createElement('div');
+  trackOuter.className = 'mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10';
+
   const main = document.createElement('main');
   main.id = 'main-content';
   main.className =
-    'portfolio-track relative z-10 mx-auto w-full max-w-[580px] px-4 pb-24 sm:px-6 sm:pb-24 lg:mx-0 lg:ml-[5.5vw] lg:max-w-[580px] lg:px-0';
+    'portfolio-track relative z-10 mx-auto w-full max-w-[640px] pb-8 lg:mx-0 lg:max-w-[560px]';
 
   const header = createHeader({
     onNavigateNav,
@@ -84,13 +90,43 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     toolkitSection,
     contact.element,
   );
-  root.append(main);
+  trackOuter.append(main);
+  root.append(trackOuter);
+
+  const revealSections = [projectsSection, expSection, toolkitSection, contact.element];
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px', threshold: 0.04 },
+  );
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const sec of revealSections) sec.classList.add('is-visible');
+  } else {
+    for (const sec of revealSections) revealObserver.observe(sec);
+  }
+
+  const markRevealInstant = (): void => {
+    for (const sec of revealSections) {
+      sec.classList.add('reveal-instant', 'is-visible');
+      revealObserver.unobserve(sec);
+    }
+  };
 
   const dock = createDock({
     mainEl: main,
     headerEl: header.element,
     initialMotion,
-    onChapterSelect,
+    onChapterSelect: (chapter) => {
+      markRevealInstant();
+      onChapterSelect(chapter);
+    },
     onToggleMotion,
     onToggleSceneView,
   });
@@ -117,6 +153,7 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
     progressBarEl,
     needleEl: dock.needleEl,
     mobileNeedleEl: dock.mobileNeedleEl,
+    isDockHoverActive: dock.isHoverPreviewActive,
     setActiveChapter,
     setMotionState: dock.setMotionState,
     setVoyageVisible(visible: boolean): void {
@@ -128,7 +165,9 @@ export function renderPortfolio(options: RenderPortfolioOptions): PortfolioUiHan
       dock.setVisible(visible);
       progressBarEl.hidden = !visible;
     },
+    markRevealInstant,
     dispose(): void {
+      revealObserver.disconnect();
       header.dispose();
       contact.dispose();
       dock.dispose();

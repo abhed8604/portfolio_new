@@ -46,6 +46,9 @@ export interface ChapterConfig {
   readonly shipScale: number;
   readonly particleColor: RgbColor;
   readonly particleDrift: readonly [number, number];
+  readonly bloomScale: number;
+  readonly waveSpeed: number;
+  readonly waveAmp: number;
 }
 
 export type ClimatePreset = ChapterConfig;
@@ -64,7 +67,7 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     eyebrow: '01 — Overview',
     islandName: 'Dawn Coast',
     dockTitle: 'I · Dawn Coast',
-    accentHex: '#73e2a7',
+    accentHex: '#6CCFA0',
     skyZenith: [0.09, 0.39, 0.69],
     skyTop: [0.19, 0.56, 0.84],
     skyMid: [0.40, 0.77, 0.92],
@@ -87,6 +90,9 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     shipScale: 1.0,
     particleColor: [1.06, 1.18, 0.90],
     particleDrift: [0.024, 0.012],
+    bloomScale: 0.78,
+    waveSpeed: 0.85,
+    waveAmp: 0.85,
   },
   {
     id: 'water_city',
@@ -97,7 +103,7 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     eyebrow: '02 — Projects',
     islandName: 'Water 7',
     dockTitle: 'II · Water 7',
-    accentHex: '#7cd3f7',
+    accentHex: '#78C4E6',
     skyZenith: [0.10, 0.38, 0.77],
     skyTop: [0.22, 0.57, 0.88],
     skyMid: [0.47, 0.81, 0.94],
@@ -120,6 +126,9 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     shipScale: 0.94,
     particleColor: [1.05, 1.22, 1.28],
     particleDrift: [0.026, 0.008],
+    bloomScale: 0.78,
+    waveSpeed: 1.28,
+    waveAmp: 1.15,
   },
   {
     id: 'wano_twilight',
@@ -130,7 +139,7 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     eyebrow: '03 — Experience',
     islandName: 'Wano Harbor',
     dockTitle: 'III · Wano Harbor',
-    accentHex: '#f4a4b4',
+    accentHex: '#DF9AA8',
     skyZenith: [0.14, 0.08, 0.28],
     skyTop: [0.44, 0.13, 0.42],
     skyMid: [0.80, 0.24, 0.46],
@@ -147,12 +156,15 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     beamIntensity: 0.38,
     starIntensity: 0.12,
     cliffLanterns: 1.0,
-    lanternIntensity: 1.25,
+    lanternIntensity: 0.95,
     sailTint: [1.04, 0.84, 0.82],
     shipX: 0.67,
     shipScale: 1.04,
     particleColor: [1.48, 0.60, 0.94],
     particleDrift: [-0.032, -0.022],
+    bloomScale: 0.92,
+    waveSpeed: 0.76,
+    waveAmp: 0.90,
   },
   {
     id: 'drum_peaks',
@@ -163,7 +175,7 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     eyebrow: '04 — Toolkit',
     islandName: 'Drum Peaks',
     dockTitle: 'IV · Drum Peaks',
-    accentHex: '#93d5ff',
+    accentHex: '#8CC4EA',
     skyZenith: [0.03, 0.11, 0.28],
     skyTop: [0.12, 0.30, 0.56],
     skyMid: [0.30, 0.52, 0.76],
@@ -186,6 +198,9 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     shipScale: 0.98,
     particleColor: [1.26, 1.20, 1.24],
     particleDrift: [-0.016, -0.026],
+    bloomScale: 1.05,
+    waveSpeed: 1.05,
+    waveAmp: 1.25,
   },
   {
     id: 'calm_belt',
@@ -196,7 +211,7 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     eyebrow: '05 — Contact',
     islandName: 'Calm Belt',
     dockTitle: 'V · Calm Belt',
-    accentHex: '#6ce5dc',
+    accentHex: '#68C9C3',
     skyZenith: [0.03, 0.06, 0.14],
     skyTop: [0.05, 0.12, 0.26],
     skyMid: [0.08, 0.22, 0.38],
@@ -219,5 +234,8 @@ export const CHAPTERS: readonly ChapterConfig[] = [
     shipScale: 1.04,
     particleColor: [0.78, 1.28, 1.38],
     particleDrift: [0.010, 0.016],
+    bloomScale: 1.05,
+    waveSpeed: 0.35,
+    waveAmp: 0.25,
   },
 ] as const;

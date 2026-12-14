@@ -3,12 +3,15 @@ import { PROFILE } from '../data/portfolio';
 import type { ClimateIndex } from '../graphics/engine';
 import {
   arrowLeftIcon,
+  chevronLeftIcon,
+  chevronRightIcon,
   chevronUpIcon,
   createSvg,
   downloadIcon,
   horizonEyeIcon,
   pauseIcon,
   playIcon,
+  socialIcon,
 } from './icons';
 
 export interface DockOptions {
@@ -25,6 +28,7 @@ export interface DockHandle {
   readonly dockEl: HTMLElement;
   readonly needleEl: SVGSVGElement;
   readonly mobileNeedleEl: SVGSVGElement;
+  readonly isHoverPreviewActive: () => boolean;
   readonly setActiveChapter: (chapter: ClimateIndex) => void;
   readonly setMotionState: (enabled: boolean) => void;
   readonly setVisible: (visible: boolean) => void;
@@ -83,42 +87,41 @@ export function createDock(options: DockOptions): DockHandle {
     onToggleSceneView,
   } = options;
 
-  // Soft 76px bottom gradient fade keeping ocean transition serene behind capsule
+  // Soft 96px bottom gradient fade mirroring top header scrim
   const scrimEl = document.createElement('div');
   scrimEl.setAttribute('aria-hidden', 'true');
   scrimEl.className =
-    'dock-bottom-scrim pointer-events-none fixed right-0 bottom-0 left-0 z-10 h-[76px]';
+    'dock-bottom-scrim pointer-events-none fixed right-0 bottom-0 left-0 z-20 h-24';
 
   const dockEl = document.createElement('aside');
   dockEl.setAttribute('aria-label', 'Log Pose voyage controls');
   dockEl.className =
     'dock-safe-area log-pose-container pointer-events-none fixed right-3 left-3 z-30 flex flex-col items-center gap-2 sm:right-6 sm:left-6';
 
-  // Auto-fading Scene View hint pill
+  // Auto-fading Scene View hint pill (device-appropriate copy)
   const sceneHint = document.createElement('p');
   sceneHint.hidden = true;
   sceneHint.setAttribute('role', 'status');
   sceneHint.setAttribute('aria-live', 'polite');
   sceneHint.className =
     'scene-hint-pill pointer-events-none rounded-full border border-[rgba(244,240,230,0.14)] bg-[rgba(9,13,21,0.92)] px-3.5 py-1 font-mono text-xs text-[#E7E3D8] shadow-lg';
-  sceneHint.textContent = '← / → switch islands · Esc to return';
 
   // =========================================================================
-  // DESKTOP (>= 768px): Unified Centered Dark-Ink Log Pose Capsule
+  // DESKTOP & TABLET (>= 768px): Centered Dark-Ink Log Pose Capsule
   // =========================================================================
   const desktopCapsule = document.createElement('div');
   desktopCapsule.className =
-    'log-pose-bar pointer-events-auto hidden h-12 max-w-full items-center gap-2 rounded-full border border-[rgba(244,240,230,0.12)] bg-[rgba(9,13,21,0.94)] px-3 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] md:flex';
+    'log-pose-bar pointer-events-auto hidden h-12 max-w-[calc(100vw-24px)] items-center gap-1.5 rounded-full border border-[rgba(244,240,230,0.12)] bg-[rgba(9,13,21,0.94)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] md:flex lg:gap-2 lg:px-3';
 
   const desktopDial = createCompassDial('h-6 w-6');
   const desktopSeaTitle = document.createElement('span');
   desktopSeaTitle.className =
-    'font-display ink-primary min-w-[138px] text-[17px] leading-none font-medium italic tracking-wide whitespace-nowrap';
+    'font-display ink-primary hidden min-w-[126px] text-[17px] leading-none font-medium italic tracking-wide whitespace-nowrap lg:inline-block xl:min-w-[138px]';
   desktopSeaTitle.textContent = CHAPTERS[0].dockTitle;
 
   const divider1 = document.createElement('span');
   divider1.setAttribute('aria-hidden', 'true');
-  divider1.className = 'h-4 w-px shrink-0 bg-[rgba(244,240,230,0.14)]';
+  divider1.className = 'hidden h-4 w-px shrink-0 bg-[rgba(244,240,230,0.14)] lg:block';
 
   const chapterNav = document.createElement('nav');
   chapterNav.setAttribute('aria-label', 'Voyage chapters');
@@ -126,15 +129,24 @@ export function createDock(options: DockOptions): DockHandle {
 
   const desktopTabButtons: HTMLButtonElement[] = [];
   const desktopTabDots: HTMLSpanElement[] = [];
-  const desktopTabLabels: HTMLSpanElement[] = [];
+  let hoverPreviewActive = false;
 
   CHAPTERS.forEach((chapter, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className =
-      'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/6 lg:px-2.5';
+      'tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/6 lg:px-2.5';
     btn.addEventListener('click', () => {
       onChapterSelect(idx as ClimateIndex);
+    });
+    btn.addEventListener('mouseenter', () => {
+      if (window.innerWidth >= 1024) {
+        hoverPreviewActive = true;
+        desktopDial.needle.style.transform = `rotate(${idx * 72}deg)`;
+      }
+    });
+    btn.addEventListener('mouseleave', () => {
+      hoverPreviewActive = false;
     });
 
     const dot = document.createElement('span');
@@ -148,7 +160,6 @@ export function createDock(options: DockOptions): DockHandle {
     chapterNav.append(btn);
     desktopTabButtons.push(btn);
     desktopTabDots.push(dot);
-    desktopTabLabels.push(label);
   });
 
   const divider2 = document.createElement('span');
@@ -161,7 +172,7 @@ export function createDock(options: DockOptions): DockHandle {
   const desktopMotionBtn = document.createElement('button');
   desktopMotionBtn.type = 'button';
   desktopMotionBtn.className =
-    'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
+    'tactile-press inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
   desktopMotionBtn.addEventListener('click', onToggleMotion);
 
   const desktopSceneBtn = document.createElement('button');
@@ -178,20 +189,20 @@ export function createDock(options: DockOptions): DockHandle {
   );
 
   // =========================================================================
-  // MOBILE (< 768px): Single Big Floating Bubble + Expandable Upward Sheet
+  // MOBILE (< 768px): Floating Bubble + Touch Scene Controls + Upward Sheet
   // =========================================================================
   const mobileBubble = document.createElement('div');
   mobileBubble.className =
-    'log-pose-bar pointer-events-auto flex h-14 w-full max-w-[420px] items-center justify-between gap-2 rounded-full border border-[rgba(244,240,230,0.14)] bg-[rgba(9,13,21,0.95)] px-3 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] md:hidden';
+    'log-pose-bar pointer-events-auto flex h-14 w-full max-w-[calc(100vw-24px)] items-center justify-between gap-1.5 rounded-full border border-[rgba(244,240,230,0.14)] bg-[rgba(9,13,21,0.95)] px-2.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.72)] sm:max-w-[420px] sm:px-3 md:hidden';
 
   const mobileSheetTrigger = document.createElement('button');
   mobileSheetTrigger.type = 'button';
   mobileSheetTrigger.id = 'mobile-voyage-trigger';
   mobileSheetTrigger.setAttribute('aria-expanded', 'false');
   mobileSheetTrigger.setAttribute('aria-controls', 'mobile-voyage-sheet');
-  mobileSheetTrigger.setAttribute('aria-label', 'Open chapter navigation and resume');
+  mobileSheetTrigger.setAttribute('aria-label', 'Open chapter navigation and links');
   mobileSheetTrigger.className =
-    'flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full px-1 text-left transition-colors hover:bg-white/5';
+    'tactile-press flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full px-1 text-left transition-colors hover:bg-white/5';
 
   const mobileDial = createCompassDial('h-6 w-6');
   const mobileTitleCol = document.createElement('div');
@@ -202,13 +213,12 @@ export function createDock(options: DockOptions): DockHandle {
 
   const mobileSeaTitle = document.createElement('span');
   mobileSeaTitle.className =
-    'font-display ink-primary truncate text-[17px] leading-none font-medium italic tracking-wide';
+    'font-display ink-primary truncate text-[16px] leading-none font-medium italic tracking-wide';
   mobileSeaTitle.textContent = CHAPTERS[0].dockTitle;
 
   const sheetChevron = chevronUpIcon('h-3.5 w-3.5 shrink-0 text-[#C4BEB2] transition-transform duration-200');
   mobileTitleRow.append(mobileSeaTitle, sheetChevron);
 
-  // 5-segment chapter progress indicator directly beneath active sea title
   const segmentRow = document.createElement('div');
   segmentRow.setAttribute('aria-hidden', 'true');
   segmentRow.className = 'mt-1.5 flex items-center gap-1 pr-2';
@@ -223,27 +233,63 @@ export function createDock(options: DockOptions): DockHandle {
   mobileTitleCol.append(mobileTitleRow, segmentRow);
   mobileSheetTrigger.append(mobileDial.wrap, mobileTitleCol);
 
+  // Touch prev/next buttons inside mobile bubble during Scene View
+  const mobileTouchNav = document.createElement('div');
+  mobileTouchNav.hidden = true;
+  mobileTouchNav.className = 'flex shrink-0 items-center gap-0.5';
+
+  const mobilePrevIslandBtn = document.createElement('button');
+  mobilePrevIslandBtn.type = 'button';
+  mobilePrevIslandBtn.setAttribute('aria-label', 'Previous island');
+  mobilePrevIslandBtn.className =
+    'tactile-press inline-flex h-10 w-8 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] hover:bg-white/10 hover:text-[#F4F0E6]';
+  mobilePrevIslandBtn.append(chevronLeftIcon('h-4 w-4'));
+  mobilePrevIslandBtn.addEventListener('click', () => {
+    const prevIdx = ((currentChapter - 1 + CHAPTERS.length) % CHAPTERS.length) as ClimateIndex;
+    onChapterSelect(prevIdx);
+  });
+
+  const mobileNextIslandBtn = document.createElement('button');
+  mobileNextIslandBtn.type = 'button';
+  mobileNextIslandBtn.setAttribute('aria-label', 'Next island');
+  mobileNextIslandBtn.className =
+    'tactile-press inline-flex h-10 w-8 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] hover:bg-white/10 hover:text-[#F4F0E6]';
+  mobileNextIslandBtn.append(chevronRightIcon('h-4 w-4'));
+  mobileNextIslandBtn.addEventListener('click', () => {
+    const nextIdx = ((currentChapter + 1) % CHAPTERS.length) as ClimateIndex;
+    onChapterSelect(nextIdx);
+  });
+
+  mobileTouchNav.append(mobilePrevIslandBtn, mobileNextIslandBtn);
+
   const mobileActions = document.createElement('div');
   mobileActions.className = 'flex shrink-0 items-center gap-0.5';
 
   const mobileMotionBtn = document.createElement('button');
   mobileMotionBtn.type = 'button';
   mobileMotionBtn.className =
-    'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
+    'tactile-press inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
   mobileMotionBtn.addEventListener('click', onToggleMotion);
 
   const mobileSceneBtn = document.createElement('button');
   mobileSceneBtn.type = 'button';
 
-  mobileActions.append(mobileMotionBtn, mobileSceneBtn);
+  mobileActions.append(mobileTouchNav, mobileMotionBtn, mobileSceneBtn);
   mobileBubble.append(mobileSheetTrigger, mobileActions);
+
+  // Backdrop scrim behind Mobile Voyage Sheet
+  const sheetBackdrop = document.createElement('div');
+  sheetBackdrop.hidden = true;
+  sheetBackdrop.setAttribute('aria-hidden', 'true');
+  sheetBackdrop.className =
+    'pointer-events-auto fixed inset-0 z-30 bg-[#090D15]/55 backdrop-blur-[2px] md:hidden';
 
   // Expandable Upward Dark-Ink Sheet (Mobile Only)
   const mobileSheet = document.createElement('div');
   mobileSheet.id = 'mobile-voyage-sheet';
   mobileSheet.setAttribute('role', 'dialog');
   mobileSheet.setAttribute('aria-modal', 'true');
-  mobileSheet.setAttribute('aria-label', 'Voyage chapters and resume');
+  mobileSheet.setAttribute('aria-label', 'Voyage chapters and links');
   mobileSheet.hidden = true;
   mobileSheet.className =
     'pointer-events-auto fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-24px)] max-w-[420px] -translate-x-1/2 rounded-2xl border border-[rgba(244,240,230,0.16)] bg-[#090D15] p-3 shadow-2xl md:hidden';
@@ -259,7 +305,7 @@ export function createDock(options: DockOptions): DockHandle {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className =
-      'flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-white/6';
+      'tactile-press flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-white/6';
     btn.addEventListener('click', () => {
       setSheetOpen(false);
       onChapterSelect(idx as ClimateIndex);
@@ -285,14 +331,34 @@ export function createDock(options: DockOptions): DockHandle {
     mobileSheetDots.push(dot);
   });
 
-  const sheetResumeWrap = document.createElement('div');
-  sheetResumeWrap.className = 'mt-2 border-t border-[rgba(244,240,230,0.12)] pt-2';
+  const sheetFooterWrap = document.createElement('div');
+  sheetFooterWrap.className = 'mt-2 space-y-1 border-t border-[rgba(244,240,230,0.12)] pt-2';
+
+  const githubSocial = PROFILE.socials.find((s) => s.id === 'github');
+  if (githubSocial) {
+    const sheetGh = document.createElement('a');
+    sheetGh.href = githubSocial.href;
+    sheetGh.target = '_blank';
+    sheetGh.rel = 'noopener noreferrer';
+    sheetGh.className =
+      'ink-primary flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2 text-sm font-medium hover:bg-white/6';
+    const ghLeft = document.createElement('span');
+    ghLeft.className = 'inline-flex items-center gap-2';
+    ghLeft.append(socialIcon('github', 'accent-warm-text h-4 w-4 shrink-0'), document.createTextNode('GitHub Repositories'));
+    const ghExt = document.createElement('span');
+    ghExt.className = 'ink-secondary font-mono text-xs';
+    ghExt.textContent = '↗';
+    sheetGh.append(ghLeft, ghExt);
+    sheetGh.addEventListener('click', () => setSheetOpen(false));
+    sheetFooterWrap.append(sheetGh);
+  }
+
   const sheetResume = document.createElement('a');
   sheetResume.href = PROFILE.resumeUrl;
   sheetResume.target = '_blank';
   sheetResume.rel = 'noopener noreferrer';
   sheetResume.className =
-    'accent-text flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2 text-sm font-semibold hover:bg-white/6';
+    'accent-warm-text flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2 text-sm font-semibold hover:bg-white/6';
   const resumeLeft = document.createElement('span');
   resumeLeft.className = 'inline-flex items-center gap-2';
   resumeLeft.append(downloadIcon('h-4 w-4 shrink-0'), document.createTextNode('Download Resume'));
@@ -301,15 +367,16 @@ export function createDock(options: DockOptions): DockHandle {
   resumeExt.textContent = 'PDF ↗';
   sheetResume.append(resumeLeft, resumeExt);
   sheetResume.addEventListener('click', () => setSheetOpen(false));
-  sheetResumeWrap.append(sheetResume);
+  sheetFooterWrap.append(sheetResume);
 
-  mobileSheet.append(sheetList, sheetResumeWrap);
+  mobileSheet.append(sheetList, sheetFooterWrap);
 
   let sheetOpen = false;
   function setSheetOpen(open: boolean, restoreFocus = false): void {
     if (sheetOpen === open) return;
     sheetOpen = open;
     mobileSheet.hidden = !open;
+    sheetBackdrop.hidden = !open;
     mobileSheetTrigger.setAttribute('aria-expanded', String(open));
     sheetChevron.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
     if (!sceneViewActive) {
@@ -323,6 +390,7 @@ export function createDock(options: DockOptions): DockHandle {
     }
   }
 
+  sheetBackdrop.addEventListener('click', () => setSheetOpen(false, true));
   mobileSheetTrigger.addEventListener('click', (event) => {
     event.stopPropagation();
     setSheetOpen(!sheetOpen);
@@ -374,36 +442,45 @@ export function createDock(options: DockOptions): DockHandle {
   const syncSceneButtons = (active: boolean): void => {
     desktopSceneBtn.setAttribute('aria-pressed', String(active));
     mobileSceneBtn.setAttribute('aria-pressed', String(active));
+    mobileTouchNav.hidden = !active;
+    mobileMotionBtn.hidden = active;
 
     if (active) {
-      desktopSceneBtn.setAttribute('aria-label', 'Back to Portfolio');
-      desktopSceneBtn.setAttribute('title', 'Back to Portfolio (Esc)');
+      desktopSceneBtn.setAttribute('aria-label', 'Exit Scene View');
+      desktopSceneBtn.setAttribute('title', 'Exit Scene View (Esc)');
       desktopSceneBtn.className =
-        'ink-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-3 font-mono text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/18';
+        'ink-primary tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-2.5 font-mono text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/18 lg:px-3';
+      const desktopFull = document.createElement('span');
+      desktopFull.className = 'hidden lg:inline';
+      desktopFull.textContent = 'Exit Scene';
+      const desktopCompact = document.createElement('span');
+      desktopCompact.className = 'lg:hidden';
+      desktopCompact.textContent = 'Back';
       desktopSceneBtn.replaceChildren(
         arrowLeftIcon('h-3.5 w-3.5 shrink-0'),
-        document.createTextNode('Back to Portfolio'),
+        desktopFull,
+        desktopCompact,
       );
 
       mobileSceneBtn.setAttribute('aria-label', 'Back to Portfolio');
-      mobileSceneBtn.setAttribute('title', 'Back to Portfolio');
+      mobileSceneBtn.setAttribute('title', 'Back');
       mobileSceneBtn.className =
-        'ink-primary inline-flex h-11 cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 font-mono text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/18';
+        'ink-primary tactile-press inline-flex h-10 cursor-pointer items-center gap-1 rounded-full bg-white/10 px-2.5 font-mono text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/18';
       mobileSceneBtn.replaceChildren(
         arrowLeftIcon('h-3.5 w-3.5 shrink-0'),
-        document.createTextNode('Back to Portfolio'),
+        document.createTextNode('Back'),
       );
     } else {
       desktopSceneBtn.setAttribute('aria-label', 'Enter unobstructed Scene View');
       desktopSceneBtn.setAttribute('title', 'Scene View');
       desktopSceneBtn.className =
-        'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
+        'tactile-press inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
       desktopSceneBtn.replaceChildren(horizonEyeIcon('h-4 w-4'));
 
       mobileSceneBtn.setAttribute('aria-label', 'Enter unobstructed Scene View');
       mobileSceneBtn.setAttribute('title', 'Scene View');
       mobileSceneBtn.className =
-        'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
+        'tactile-press inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#C4BEB2] transition-colors hover:bg-white/8 hover:text-[#F4F0E6]';
       mobileSceneBtn.replaceChildren(horizonEyeIcon('h-4 w-4'));
     }
   };
@@ -421,6 +498,13 @@ export function createDock(options: DockOptions): DockHandle {
 
     clearSceneTimers();
     if (active) {
+      const isNarrow = window.innerWidth < 768;
+      const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+      sceneHint.textContent = isNarrow
+        ? 'Tap ‹ / › to switch islands · Back to return'
+        : isCoarse
+          ? 'Tap a chapter · Back to return'
+          : '← / → switch islands · Esc to return';
       sceneHint.hidden = false;
       sceneHintTimer = window.setTimeout(() => {
         sceneHint.hidden = true;
@@ -448,13 +532,13 @@ export function createDock(options: DockOptions): DockHandle {
       if (isCurrent) {
         btn.setAttribute('aria-current', 'location');
         btn.className =
-          'ink-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/8 px-2 text-xs font-semibold whitespace-nowrap transition-colors lg:px-2.5';
+          'ink-primary tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/8 px-2 text-xs font-semibold whitespace-nowrap transition-colors lg:px-2.5';
         desktopTabDots[idx].className =
-          'accent-dot h-1.5 w-1.5 rotate-45 shadow-[0_0_8px_var(--accent)] transition-all duration-200';
+          'accent-dot h-1.5 w-1.5 rotate-45 transition-all duration-200';
       } else {
         btn.removeAttribute('aria-current');
         btn.className =
-          'ink-secondary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/6 hover:text-[#F4F0E6] lg:px-2.5';
+          'ink-secondary tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap transition-colors hover:bg-white/6 hover:text-[#F4F0E6] lg:px-2.5';
         desktopTabDots[idx].className =
           'h-1.5 w-1.5 rotate-45 border border-[rgba(244,240,230,0.32)] bg-transparent transition-all duration-200';
       }
@@ -474,12 +558,12 @@ export function createDock(options: DockOptions): DockHandle {
       if (isCurrent) {
         btn.setAttribute('aria-current', 'location');
         btn.className =
-          'ink-primary flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-[rgba(244,240,230,0.16)] bg-white/8 px-3.5 py-2 text-left text-sm transition-colors';
+          'ink-primary tactile-press flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-[rgba(244,240,230,0.16)] bg-white/8 px-3.5 py-2 text-left text-sm transition-colors';
         mobileSheetDots[idx].className = 'accent-dot h-2 w-2 rotate-45';
       } else {
         btn.removeAttribute('aria-current');
         btn.className =
-          'ink-secondary flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-white/6 hover:text-[#F4F0E6]';
+          'ink-secondary tactile-press flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-white/6 hover:text-[#F4F0E6]';
         mobileSheetDots[idx].className =
           'h-2 w-2 rotate-45 border border-[rgba(226,185,111,0.45)] bg-transparent';
       }
@@ -529,7 +613,7 @@ export function createDock(options: DockOptions): DockHandle {
   window.addEventListener('pointermove', handleScenePointerActivity, { passive: true });
   window.addEventListener('touchstart', handleScenePointerActivity, { passive: true });
 
-  dockEl.append(sceneHint, mobileSheet, desktopCapsule, mobileBubble);
+  dockEl.append(sceneHint, sheetBackdrop, mobileSheet, desktopCapsule, mobileBubble);
   setActiveChapter(0);
 
   return {
@@ -537,6 +621,7 @@ export function createDock(options: DockOptions): DockHandle {
     dockEl,
     needleEl: desktopDial.needle,
     mobileNeedleEl: mobileDial.needle,
+    isHoverPreviewActive: () => hoverPreviewActive,
     setActiveChapter,
     setMotionState: syncMotionButtons,
     setVisible(visible: boolean): void {

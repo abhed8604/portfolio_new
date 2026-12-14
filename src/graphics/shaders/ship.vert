@@ -18,8 +18,10 @@ uniform float uBaseUvY;
 uniform float uShipWaterlineY;
 uniform float uShipX;
 uniform float uShipScale;
-uniform float uIsDesktop;
+uniform float uLayoutMode;
 uniform float uIsReflection;
+uniform float uStarIntensity;
+uniform float uScrollVelocity;
 
 out vec2 vUv;
 out vec2 vScreenUv;
@@ -29,16 +31,20 @@ void main() {
   vec2 uv = QUAD_UV[gl_VertexID];
   vUv = uv;
 
-  // Tranquil prime-ratio swell physics for serene buoyant motion
-  float bobY = sin(uTime * 0.85) * 0.0055 + sin(uTime * 0.43 + 1.2) * 0.0026;
-  float pitchRad = sin(uTime * 0.68 + 0.5) * 0.022;
+  // Dual-harmonic heave + pitch dampened gracefully in Calm Belt (0.25x)
+  float motionScale = mix(1.0, 0.25, smoothstep(0.4, 0.95, uStarIntensity));
+  float bobY = (sin(uTime * 1.15) * 0.0045 + sin(uTime * 2.1 + 0.7) * 0.0016) * motionScale;
+  float pitchRad = cos(uTime * 0.82 + 0.5) * 0.028 * motionScale;
   float waterline = uShipWaterlineY + bobY;
   vWaterlineY = waterline;
 
-  float shipH = mix(0.26, 0.35, uIsDesktop) * uShipScale;
-  float shipW = shipH * uShipAspect / max(0.25, uAspect);
-  // Layer 4 midground depth: 0.85x pointer parallax
-  float shipCenterX = uShipX + uPointer.x * 0.0136;
+  float effectiveAspect = min(uAspect, 2.15);
+  float shipH = (uLayoutMode > 1.5 ? 0.35 : (uLayoutMode > 0.5 ? 0.28 : 0.25)) * uShipScale;
+  float shipW = shipH * uShipAspect / max(0.25, effectiveAspect);
+
+  // Layer 4 midground depth: 0.85x pointer parallax + scroll velocity forward surge
+  float surgeX = clamp(uScrollVelocity, -1.0, 1.0) * 0.014;
+  float shipCenterX = uShipX + surgeX + uPointer.x * 0.0136;
 
   vec2 localPos = vec2(
     (uv.x - 0.5) * shipW * uAspect,

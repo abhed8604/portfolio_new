@@ -34,6 +34,7 @@ export interface ProjectCaseStudy {
   readonly problemParagraphs: readonly string[];
   readonly dataSchemaBullets: readonly string[];
   readonly methodSummary: string;
+  readonly keyTradeoff: string;
   readonly codeTitle: string;
   readonly codeLanguage: string;
   readonly codeSnippet: string;
@@ -120,12 +121,9 @@ export function extractRepoDisplayLabel(repoUrl: string): string {
     if (parts.length >= 2) {
       return `github/${parts[1]}`;
     }
-    if (parsed.searchParams.get('tab') === 'repositories' && parts.length === 1) {
-      return `github/${parts[0]} · repos`;
-    }
-    return `github/${parts[0] ?? 'repos'}`;
+    return 'GitHub';
   } catch {
-    return 'github/repositories';
+    return 'GitHub';
   }
 }
 
@@ -133,10 +131,9 @@ export const PROFILE: ProfileData = {
   name: 'Abhed Srivastava',
   brandTag: 'Abhed Srivastava',
   role: "Data Analyst · BIT Mesra '27",
-  status: 'OPEN TO DATA ANALYTICS & ML ROLES · NEW DELHI',
-  headline:
-    'Turning operational data into fast warehouses, predictive models, and clear decisions.',
-  bio: "Mechanical Engineering undergraduate at BIT Mesra ('27) building T-SQL pipelines, Python optimization models, and Power BI reporting—validated by a 3-tier Medallion warehouse (40% lower latency) and a 0.837 ROC-AUC churn model.",
+  status: 'OPEN TO DATA & ML ROLES · NEW DELHI',
+  headline: 'Turning operational data into fast warehouses and predictive models.',
+  bio: "Data Analyst & ML Engineer (ex-Madhav Constech intern, BIT Mesra '27) building T-SQL Medallion warehouses, calibrated scikit-learn/XGBoost pipelines, and PuLP optimization models.",
   email: 'abhed8604@gmail.com',
   resumeUrl: '/resume.pdf',
   socials: [
@@ -169,7 +166,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     date: 'Dec 2025',
     metricBadge: '40% lower latency',
     summary:
-      'Engineered a 3-tier Medallion warehouse in SQL Server with T-SQL stored procedures and SCD Type 2 history, unifying 18,484 customers and 60,398+ sales rows for Power BI.',
+      'Automated Bronze-to-Gold SQL Server ETL with T-SQL stored procedures and SCD Type 2 history, cutting BI query latency 40% across 15+ recurring KPIs.',
     stackLine: 'SQL Server (T-SQL) · Kimball Star Schema · SCD Type 2 · Power BI',
     kpis: [
       { numeral: '40%', label: 'Lower Latency' },
@@ -185,7 +182,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
     chartKind: 'medallion',
     chartAlt:
       'Three-tier Medallion ETL diagram linking Bronze ERP and CRM CSV ingestion, Silver T-SQL cleansing with SCD Type 2, and Gold Star Schema tables delivering 40% lower query latency.',
-    chartCaption: 'Pipeline Schematic · 18,484 customers + 60,398+ sales rows · Star Schema',
+    chartCaption: 'Pipeline Schematic · 3-Tier Star Schema',
     mobileMetricsStrip: ['40% lower latency', '78.8K+ rows', '15+ KPIs'],
     repoUrl: 'https://github.com/abhed8604/sql-data-warehouse-project',
     caseStudy: {
@@ -210,6 +207,8 @@ export const PROJECTS: readonly ProjectEntry[] = [
       ],
       methodSummary:
         'Each pipeline run executes modular T-SQL stored procedures wrapped in transaction blocks. Quality gates verify zero orphan foreign keys before refreshing the Gold reporting layer consumed by Power BI.',
+      keyTradeoff:
+        'Chose idempotent T-SQL MERGE + SCD Type 2 history over full nightly table rebuilds—preserving historical pricing and segment joins without doubling batch refresh runtime.',
       codeTitle: 'Silver Layer · T-SQL SCD Type 2 Customer Upsert Pattern',
       codeLanguage: 'sql',
       codeSnippet: `MERGE gold.dim_customers AS target
@@ -283,7 +282,7 @@ WHEN NOT MATCHED BY TARGET THEN
     chartKind: 'churn',
     chartAlt:
       'Dual-panel statistical chart contrasting 42.7% month-to-month churn against 2.8% two-year churn alongside a labeled ROC curve (TPR vs FPR) annotated with 0.837 ROC-AUC, 74.9% recall, and 0.633 F1-score.',
-    chartCaption: 'Statistical Drivers & ROC Curve (Illustrative curve · Measured 0.837 AUC)',
+    chartCaption: 'Illustrative ROC · Measured 0.837 AUC',
     mobileMetricsStrip: ['0.837 ROC-AUC', '74.9% recall', 'χ² = 1179.55'],
     // TODO: swap with dedicated standalone repository URL once published
     repoUrl: 'https://github.com/abhed8604?tab=repositories',
@@ -309,6 +308,8 @@ WHEN NOT MATCHED BY TARGET THEN
       ],
       methodSummary:
         'Benchmarked Logistic Regression, Random Forest, and XGBoost inside Stratified K-Fold cross-validation with class-weight tuning and SHAP TreeExplainer summaries surfaced via Streamlit.',
+      keyTradeoff:
+        'Selected threshold-tuned Random Forest + SHAP over a black-box neural network—reaching 74.9% churn recall while surfacing clear, account-level reason codes stakeholders can act on.',
       codeTitle: 'SciPy Hypothesis Validation & Compounding Risk Scoring',
       codeLanguage: 'python',
       codeSnippet: `from scipy.stats import chi2_contingency
@@ -383,7 +384,7 @@ explainer = shap.TreeExplainer(rf_pipeline.named_steps["clf"])`,
     chartKind: 'inventory',
     chartAlt:
       'Weekly profit density plot contrasting baseline ordering against the 25-segment PuLP LP policy across 5,000 Monte Carlo weeks, reporting +9.9% weekly profit ($30K+/yr), +7.3% 5th-percentile gain, and 65.8% service level.',
-    chartCaption: 'Simulation Summary · Illustrative density curves over 5,000 Monte Carlo weeks',
+    chartCaption: 'Illustrative density · 5,000 Monte Carlo weeks',
     mobileMetricsStrip: ['+9.9% profit', '65.8% service', '+7.3% P5'],
     // TODO: swap with dedicated standalone repository URL once published
     repoUrl: 'https://github.com/abhed8604?tab=repositories',
@@ -409,6 +410,8 @@ explainer = shap.TreeExplainer(rf_pipeline.named_steps["clf"])`,
       ],
       methodSummary:
         'Expected sales E[min(Q_i, D_i)] is strictly concave in order quantity Q_i. Partitioning each SKU demand CDF into 25 fine quantile segments linearizes expected sales into an exact Linear Program in PuLP without binary integer overhead.',
+      keyTradeoff:
+        'Formulated a 25-segment piecewise-linear LP in PuLP/CBC instead of nonlinear heuristics—guaranteeing global optimality under hard $6K capital and 350 sq. ft. storage caps in sub-second solve time.',
       codeTitle: 'PuLP · 25-Segment Piecewise-Linear Constrained LP',
       codeLanguage: 'python',
       codeSnippet: `import pulp
@@ -476,16 +479,15 @@ export const WORK_EXPERIENCE: readonly ExperienceEntry[] = [
     dates: 'May 2026 — Jul 2026',
     location: 'Patna, India',
     bullets: [
-      'Built Python and SQL ETL pipelines to ingest, validate, deduplicate, and standardize multi-source operational records.',
-      'Authored reusable SQL transformation and aggregation views supporting recurring BI and leadership KPI tracking.',
-      // TODO: add quantified hours/error reduction when finalized
-      'Replaced manual spreadsheet workflows with Python and SQL scripts, improving cross-team consistency and cutting manual reconciliation errors.',
+      'Engineered Python and SQL ETL pipelines ingesting, validating, and deduplicating multi-source operational data feeds.',
+      'Authored reusable SQL transformation and aggregation views powering recurring BI dashboards and weekly leadership KPI reviews.',
+      'Automated manual spreadsheet reconciliation into scheduled Python and SQL workflows, eliminating recurring hand-entry discrepancies.',
     ],
   },
 ] as const;
 
 export const EDUCATION: EducationEntry = {
-  institution: 'Birla Institute of Technology, Mesra',
+  institution: 'BIT Mesra',
   location: 'Ranchi, India',
   degree: 'B.Tech, Mechanical Engineering',
   cgpa: 'CGPA 8.0 / 10',
@@ -495,26 +497,32 @@ export const EDUCATION: EducationEntry = {
 export const ACHIEVEMENT_TILES: readonly AchievementTile[] = [
   {
     title: 'B-Plan Winner',
-    metric: 'INR 10,000 · eGPU Chassis',
+    metric: '1st Place · ₹10K · Modular eGPU',
     detail: 'Pitched portable external GPU chassis balancing thermals, battery, and BOM cost.',
   },
   {
     title: 'Bitotsav 2025',
-    metric: '20+ Events · Python Conflict Script',
+    metric: '20+ Events · Python Scheduler',
     detail: 'Led fest venue ops and flagged live Google Sheets scheduling conflicts in Python.',
   },
   {
     title: 'NSS BIT Mesra',
-    metric: 'Campus Blood Drive Ops',
+    metric: 'Logistics · Campus Blood Drives',
     detail: 'Coordinated donor routing, field logistics, and supplies across 2023–2025 drives.',
   },
 ] as const;
 
-export const EVIDENCE_COLUMNS: readonly { id: EvidenceColumnId; label: string; slug?: string }[] = [
-  { id: 'log01', label: 'Log 01', slug: 'medallion-warehouse' },
-  { id: 'log02', label: 'Log 02', slug: 'churn-analytics' },
-  { id: 'log03', label: 'Log 03', slug: 'inventory-optimization' },
-  { id: 'intern', label: 'Intern' },
+export const EVIDENCE_COLUMNS: readonly {
+  id: EvidenceColumnId;
+  label: string;
+  shortLabel: string;
+  tinyLabel: string;
+  slug?: string;
+}[] = [
+  { id: 'log01', label: '01 DW', shortLabel: '01 DW', tinyLabel: '01', slug: 'medallion-warehouse' },
+  { id: 'log02', label: '02 Churn', shortLabel: '02 Churn', tinyLabel: '02', slug: 'churn-analytics' },
+  { id: 'log03', label: '03 LP', shortLabel: '03 LP', tinyLabel: '03', slug: 'inventory-optimization' },
+  { id: 'intern', label: 'Intern', shortLabel: 'Intern', tinyLabel: 'Int' },
 ] as const;
 
 export const TOOLKIT_MATRIX: readonly ToolkitMatrixRow[] = [
@@ -533,7 +541,7 @@ export const TOOLKIT_MATRIX: readonly ToolkitMatrixRow[] = [
     proofNote: 'Feature pipelines, Monte Carlo draws, and automated ETL cleaning.',
   },
   {
-    tool: 'Kimball Star Schema & SCD2',
+    tool: 'Star Schema & SCD2',
     category: 'Data Modeling',
     evidence: ['log01', 'intern'],
     primarySlug: 'medallion-warehouse',
@@ -561,14 +569,14 @@ export const TOOLKIT_MATRIX: readonly ToolkitMatrixRow[] = [
     proofNote: 'Chi-Square (χ² = 1179.55), Welch t, ANOVA & SHAP attributions.',
   },
   {
-    tool: 'PuLP Linear Programming',
+    tool: 'PuLP Linear Prog.',
     category: 'Optimization',
     evidence: ['log03'],
     primarySlug: 'inventory-optimization',
     proofNote: '25-segment piecewise-linear model over $6K & 350 sq. ft. caps.',
   },
   {
-    tool: 'Monte Carlo Simulation',
+    tool: 'Monte Carlo Sim.',
     category: 'Risk Validation',
     evidence: ['log03'],
     primarySlug: 'inventory-optimization',

@@ -41,8 +41,12 @@ interface SceneBgUniforms {
   readonly uAspect: WebGLUniformLocation | null;
   readonly uPointer: WebGLUniformLocation | null;
   readonly uHorizonY: WebGLUniformLocation | null;
+  readonly uLayoutMode: WebGLUniformLocation | null;
+  readonly uContentEdgeX: WebGLUniformLocation | null;
   readonly uScrollProgress: WebGLUniformLocation | null;
   readonly uTransitionMist: WebGLUniformLocation | null;
+  readonly uWaveSpeed: WebGLUniformLocation | null;
+  readonly uWaveAmp: WebGLUniformLocation | null;
   readonly uChapterWeights: WebGLUniformLocation | null;
   readonly uSkyZenith: WebGLUniformLocation | null;
   readonly uSkyTop: WebGLUniformLocation | null;
@@ -90,7 +94,7 @@ interface ShipUniforms {
   readonly uShipWaterlineY: WebGLUniformLocation | null;
   readonly uShipX: WebGLUniformLocation | null;
   readonly uShipScale: WebGLUniformLocation | null;
-  readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uLayoutMode: WebGLUniformLocation | null;
   readonly uIsReflection: WebGLUniformLocation | null;
   readonly uShipTex: WebGLUniformLocation | null;
   readonly uSkyHorizon: WebGLUniformLocation | null;
@@ -101,6 +105,7 @@ interface ShipUniforms {
   readonly uLanternIntensity: WebGLUniformLocation | null;
   readonly uStarIntensity: WebGLUniformLocation | null;
   readonly uSignalPulse: WebGLUniformLocation | null;
+  readonly uScrollVelocity: WebGLUniformLocation | null;
 }
 
 interface ForegroundUniforms {
@@ -112,7 +117,7 @@ interface ForegroundUniforms {
   readonly uTime: WebGLUniformLocation | null;
   readonly uAspect: WebGLUniformLocation | null;
   readonly uPointer: WebGLUniformLocation | null;
-  readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uLayoutMode: WebGLUniformLocation | null;
   readonly uFgWeights: WebGLUniformLocation | null;
   readonly uOpacityScale: WebGLUniformLocation | null;
   readonly uSunPos: WebGLUniformLocation | null;
@@ -128,6 +133,7 @@ interface ParticlesUniforms {
   readonly uParticleColor: WebGLUniformLocation | null;
   readonly uWinterSparkle: WebGLUniformLocation | null;
   readonly uSignalPulse: WebGLUniformLocation | null;
+  readonly uChapterWeights: WebGLUniformLocation | null;
 }
 
 interface BloomThresholdUniforms {
@@ -154,11 +160,15 @@ interface CompositeUniforms {
   readonly uGapFloor: WebGLUniformLocation | null;
   readonly uDotPeak: WebGLUniformLocation | null;
   readonly uBloomIntensity: WebGLUniformLocation | null;
+  readonly uBloomScale: WebGLUniformLocation | null;
   readonly uSaturationBoost: WebGLUniformLocation | null;
   readonly uVignetteStrength: WebGLUniformLocation | null;
-  readonly uIsDesktop: WebGLUniformLocation | null;
+  readonly uLayoutMode: WebGLUniformLocation | null;
+  readonly uContentEdgeX: WebGLUniformLocation | null;
+  readonly uHorizonY: WebGLUniformLocation | null;
   readonly uUiScrim: WebGLUniformLocation | null;
   readonly uChartRoom: WebGLUniformLocation | null;
+  readonly uReveal: WebGLUniformLocation | null;
 }
 
 interface GpuResources {
@@ -299,8 +309,12 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uAspect: gl.getUniformLocation(sceneBgProgram, 'uAspect'),
     uPointer: gl.getUniformLocation(sceneBgProgram, 'uPointer'),
     uHorizonY: gl.getUniformLocation(sceneBgProgram, 'uHorizonY'),
+    uLayoutMode: gl.getUniformLocation(sceneBgProgram, 'uLayoutMode'),
+    uContentEdgeX: gl.getUniformLocation(sceneBgProgram, 'uContentEdgeX'),
     uScrollProgress: gl.getUniformLocation(sceneBgProgram, 'uScrollProgress'),
     uTransitionMist: gl.getUniformLocation(sceneBgProgram, 'uTransitionMist'),
+    uWaveSpeed: gl.getUniformLocation(sceneBgProgram, 'uWaveSpeed'),
+    uWaveAmp: gl.getUniformLocation(sceneBgProgram, 'uWaveAmp'),
     uChapterWeights: gl.getUniformLocation(sceneBgProgram, 'uChapterWeights'),
     uSkyZenith: gl.getUniformLocation(sceneBgProgram, 'uSkyZenith'),
     uSkyTop: gl.getUniformLocation(sceneBgProgram, 'uSkyTop'),
@@ -348,7 +362,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uShipWaterlineY: gl.getUniformLocation(shipProgram, 'uShipWaterlineY'),
     uShipX: gl.getUniformLocation(shipProgram, 'uShipX'),
     uShipScale: gl.getUniformLocation(shipProgram, 'uShipScale'),
-    uIsDesktop: gl.getUniformLocation(shipProgram, 'uIsDesktop'),
+    uLayoutMode: gl.getUniformLocation(shipProgram, 'uLayoutMode'),
     uIsReflection: gl.getUniformLocation(shipProgram, 'uIsReflection'),
     uShipTex: gl.getUniformLocation(shipProgram, 'uShipTex'),
     uSkyHorizon: gl.getUniformLocation(shipProgram, 'uSkyHorizon'),
@@ -359,6 +373,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uLanternIntensity: gl.getUniformLocation(shipProgram, 'uLanternIntensity'),
     uStarIntensity: gl.getUniformLocation(shipProgram, 'uStarIntensity'),
     uSignalPulse: gl.getUniformLocation(shipProgram, 'uSignalPulse'),
+    uScrollVelocity: gl.getUniformLocation(shipProgram, 'uScrollVelocity'),
   };
 
   const foreground: ForegroundUniforms = {
@@ -370,7 +385,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uTime: gl.getUniformLocation(foregroundProgram, 'uTime'),
     uAspect: gl.getUniformLocation(foregroundProgram, 'uAspect'),
     uPointer: gl.getUniformLocation(foregroundProgram, 'uPointer'),
-    uIsDesktop: gl.getUniformLocation(foregroundProgram, 'uIsDesktop'),
+    uLayoutMode: gl.getUniformLocation(foregroundProgram, 'uLayoutMode'),
     uFgWeights: gl.getUniformLocation(foregroundProgram, 'uFgWeights'),
     uOpacityScale: gl.getUniformLocation(foregroundProgram, 'uOpacityScale'),
     uSunPos: gl.getUniformLocation(foregroundProgram, 'uSunPos'),
@@ -386,6 +401,7 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uParticleColor: gl.getUniformLocation(particlesProgram, 'uParticleColor'),
     uWinterSparkle: gl.getUniformLocation(particlesProgram, 'uWinterSparkle'),
     uSignalPulse: gl.getUniformLocation(particlesProgram, 'uSignalPulse'),
+    uChapterWeights: gl.getUniformLocation(particlesProgram, 'uChapterWeights'),
   };
 
   const bloomThreshold: BloomThresholdUniforms = {
@@ -412,11 +428,15 @@ function buildPrograms(gl: WebGL2RenderingContext) {
     uGapFloor: gl.getUniformLocation(compositeProgram, 'uGapFloor'),
     uDotPeak: gl.getUniformLocation(compositeProgram, 'uDotPeak'),
     uBloomIntensity: gl.getUniformLocation(compositeProgram, 'uBloomIntensity'),
+    uBloomScale: gl.getUniformLocation(compositeProgram, 'uBloomScale'),
     uSaturationBoost: gl.getUniformLocation(compositeProgram, 'uSaturationBoost'),
     uVignetteStrength: gl.getUniformLocation(compositeProgram, 'uVignetteStrength'),
-    uIsDesktop: gl.getUniformLocation(compositeProgram, 'uIsDesktop'),
+    uLayoutMode: gl.getUniformLocation(compositeProgram, 'uLayoutMode'),
+    uContentEdgeX: gl.getUniformLocation(compositeProgram, 'uContentEdgeX'),
+    uHorizonY: gl.getUniformLocation(compositeProgram, 'uHorizonY'),
     uUiScrim: gl.getUniformLocation(compositeProgram, 'uUiScrim'),
     uChartRoom: gl.getUniformLocation(compositeProgram, 'uChartRoom'),
+    uReveal: gl.getUniformLocation(compositeProgram, 'uReveal'),
   };
 
   return { sceneBg, ship, foreground, particles, bloomThreshold, bloomBlur, composite };
@@ -448,6 +468,11 @@ export class DotMatrixEngine {
   private chartRoomCurrent = 0;
   private chartRoomTarget = 0;
   private signalPulseStrength = 0;
+  private scrollVelocity = 0;
+  private chapterLocalProgress = 0.5;
+  private contentEdgeXOverride = 0;
+  private revealCurrent = 0;
+  private revealTarget = 1;
 
   private cssW = 1;
   private cssH = 1;
@@ -501,6 +526,11 @@ export class DotMatrixEngine {
     const engine = new DotMatrixEngine(canvas, gl, options);
     await engine.initGpuResources();
     engine.syncViewportSize();
+    if (!engine.motionEnabled) {
+      engine.revealCurrent = 1;
+    }
+    // Render 2 warm-up FBO frames behind the opaque startup veil so shader compilation finishes pre-reveal
+    engine.renderFrame(engine.motionEnabled ? engine.simTime : STATIC_REDUCED_TIME);
     engine.renderFrame(engine.motionEnabled ? engine.simTime : STATIC_REDUCED_TIME);
     if (engine.motionEnabled && !document.hidden) {
       engine.startLoop();
@@ -568,6 +598,26 @@ export class DotMatrixEngine {
 
   setScrollProgress(progress: number): void {
     this.scrollProgress = Math.min(1, Math.max(0, progress));
+  }
+
+  setScrollVelocity(velocity: number): void {
+    this.scrollVelocity = Math.min(1.5, Math.max(-1.5, velocity));
+  }
+
+  setChapterLocalProgress(localProgress: number): void {
+    this.chapterLocalProgress = Math.min(1, Math.max(0, localProgress));
+  }
+
+  setContentEdgeX(edgeX: number): void {
+    this.contentEdgeXOverride = Math.min(0.65, Math.max(0, edgeX));
+  }
+
+  startReveal(): void {
+    this.revealTarget = 1;
+    if (!this.motionEnabled) {
+      this.revealCurrent = 1;
+      this.renderFrame(STATIC_REDUCED_TIME);
+    }
   }
 
   setUiScrim(value: number): void {
@@ -692,7 +742,7 @@ export class DotMatrixEngine {
       return;
     }
 
-    const dt = Math.min(0.1, Math.max(0, (now - this.lastFrameTs) * 0.001));
+    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrameTs) * 0.001));
     this.lastFrameTs = now;
     this.simTime += dt;
 
@@ -706,6 +756,16 @@ export class DotMatrixEngine {
     const chartLerp = 1 - Math.exp(-dt * 5.5);
     this.chartRoomCurrent += (this.chartRoomTarget - this.chartRoomCurrent) * chartLerp;
 
+    if (this.revealCurrent < this.revealTarget) {
+      this.revealCurrent = Math.min(1, this.revealCurrent + dt / 0.52);
+    }
+
+    if (Math.abs(this.scrollVelocity) > 0.001) {
+      this.scrollVelocity *= Math.exp(-dt * 6.5);
+    } else {
+      this.scrollVelocity = 0;
+    }
+
     if (this.signalPulseStrength > 0) {
       this.signalPulseStrength *= Math.exp(-dt * 0.65);
       if (this.signalPulseStrength < 0.002) {
@@ -713,8 +773,9 @@ export class DotMatrixEngine {
       }
     }
 
-    // Continuous CPU integration prevents particle jumps across climate shifts; slow cleanly in Chart Room
-    const driftScale = 1 - this.chartRoomCurrent * 0.72;
+    // Continuous CPU integration with 1.6x drift surge at chapter crossings; slows in Chart Room
+    const crossingSurge = 1 + Math.sin(Math.PI * this.climateBlend) * 0.6;
+    const driftScale = (1 - this.chartRoomCurrent * 0.72) * crossingSurge;
     this.particleDriftVec[0] += this.activeClimate.particleDrift[0] * dt * driftScale;
     this.particleDriftVec[1] += this.activeClimate.particleDrift[1] * dt * driftScale;
 
@@ -731,9 +792,23 @@ export class DotMatrixEngine {
     const gl = this.gl;
     const m = g.fbo.gridMetrics;
     const aspect = this.cssW / this.cssH;
-    const isDesktop = this.cssW >= 1024 ? 1.0 : 0.0;
-    const isMobilePortrait = this.cssW < 768 && this.cssH >= this.cssW;
-    const horizonY = isMobilePortrait ? 0.36 : TUNING.horizonY;
+    const layoutMode =
+      this.cssW >= 1024 && aspect >= 1.1 ? 2.0 : this.cssW >= 768 ? 1.0 : 0.0;
+    const isShortLaptop = layoutMode > 1.5 && this.cssH <= 780;
+    const horizonY =
+      layoutMode > 1.5
+        ? isShortLaptop
+          ? TUNING.horizonYShort
+          : TUNING.horizonY
+        : layoutMode > 0.5
+          ? TUNING.horizonYTablet
+          : TUNING.horizonYMobile;
+    const defaultEdgeX =
+      layoutMode > 1.5
+        ? Math.min(0.54, (Math.max(0, (this.cssW - 1440) * 0.5) + 600) / Math.max(1, this.cssW))
+        : 0.5;
+    const contentEdgeX = this.contentEdgeXOverride > 0 ? this.contentEdgeXOverride : defaultEdgeX;
+
     const c = this.activeClimate;
     const presetA = CLIMATES[this.climateA];
     const presetB = CLIMATES[this.climateB];
@@ -769,8 +844,12 @@ export class DotMatrixEngine {
     gl.uniform1f(bg.uAspect, aspect);
     gl.uniform2fv(bg.uPointer, this.pointerVec);
     gl.uniform1f(bg.uHorizonY, horizonY);
+    gl.uniform1f(bg.uLayoutMode, layoutMode);
+    gl.uniform1f(bg.uContentEdgeX, contentEdgeX);
     gl.uniform1f(bg.uScrollProgress, this.scrollProgress);
     gl.uniform1f(bg.uTransitionMist, transitionMist);
+    gl.uniform1f(bg.uWaveSpeed, c.waveSpeed);
+    gl.uniform1f(bg.uWaveAmp, c.waveAmp);
     gl.uniform1fv(bg.uChapterWeights, this.chapterWeightsVec);
 
     gl.uniform3fv(bg.uSkyZenith, c.skyZenith);
@@ -825,15 +904,20 @@ export class DotMatrixEngine {
 
     const sh = g.ship;
     const shipTex = g.textures.ship;
+    const localDrift = (this.chapterLocalProgress - 0.5) * 0.05;
+    const desktopShipX = Math.max(contentEdgeX + 0.14, c.shipX) + localDrift;
     const shipX =
-      isDesktop > 0.5
-        ? c.shipX
-        : TUNING.shipMobileX + (c.shipX - 0.71) * 0.45;
-    const shipWaterlineY = isMobilePortrait
-      ? 0.22
-      : isDesktop > 0.5
-        ? TUNING.shipWaterlineY
-        : 0.25;
+      layoutMode > 1.5
+        ? desktopShipX
+        : (layoutMode > 0.5 ? TUNING.shipTabletX : TUNING.shipMobileX) + (c.shipX - 0.71) * 0.35 + localDrift * 0.6;
+    const shipWaterlineY =
+      layoutMode > 1.5
+        ? isShortLaptop
+          ? TUNING.shipWaterlineYShort
+          : TUNING.shipWaterlineY
+        : layoutMode > 0.5
+          ? TUNING.shipWaterlineYTablet
+          : TUNING.shipWaterlineYMobile;
 
     gl.useProgram(sh.program);
     gl.uniform1f(sh.uTime, timeSec);
@@ -844,7 +928,7 @@ export class DotMatrixEngine {
     gl.uniform1f(sh.uShipWaterlineY, shipWaterlineY);
     gl.uniform1f(sh.uShipX, shipX);
     gl.uniform1f(sh.uShipScale, c.shipScale);
-    gl.uniform1f(sh.uIsDesktop, isDesktop);
+    gl.uniform1f(sh.uLayoutMode, layoutMode);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shipTex.texture);
@@ -858,6 +942,7 @@ export class DotMatrixEngine {
     gl.uniform1f(sh.uLanternIntensity, c.lanternIntensity);
     gl.uniform1f(sh.uStarIntensity, c.starIntensity);
     gl.uniform1f(sh.uSignalPulse, this.signalPulseStrength);
+    gl.uniform1f(sh.uScrollVelocity, this.scrollVelocity);
 
     gl.uniform1f(sh.uIsReflection, 1.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -895,7 +980,7 @@ export class DotMatrixEngine {
       gl.uniform1f(fg.uTime, timeSec);
       gl.uniform1f(fg.uAspect, aspect);
       gl.uniform2fv(fg.uPointer, this.pointerVec);
-      gl.uniform1f(fg.uIsDesktop, isDesktop);
+      gl.uniform1f(fg.uLayoutMode, layoutMode);
       gl.uniform4fv(fg.uFgWeights, this.fgWeightsVec);
       gl.uniform1f(fg.uOpacityScale, fgOpacityScale);
       gl.uniform2fv(fg.uSunPos, c.sunPos);
@@ -916,6 +1001,7 @@ export class DotMatrixEngine {
     gl.uniform3fv(pt.uParticleColor, c.particleColor);
     gl.uniform1f(pt.uWinterSparkle, this.chapterWeightsVec[3]);
     gl.uniform1f(pt.uSignalPulse, this.signalPulseStrength);
+    gl.uniform1fv(pt.uChapterWeights, this.chapterWeightsVec);
     gl.drawArrays(gl.POINTS, 0, TUNING.particleCount);
 
     // Pass 2: 2-Level Separable Bloom
@@ -995,11 +1081,15 @@ export class DotMatrixEngine {
     gl.uniform1f(cp.uGapFloor, TUNING.gapFloor);
     gl.uniform1f(cp.uDotPeak, TUNING.dotPeak);
     gl.uniform1f(cp.uBloomIntensity, TUNING.bloomIntensity);
+    gl.uniform1f(cp.uBloomScale, c.bloomScale);
     gl.uniform1f(cp.uSaturationBoost, TUNING.saturationBoost);
     gl.uniform1f(cp.uVignetteStrength, TUNING.vignetteStrength);
-    gl.uniform1f(cp.uIsDesktop, isDesktop);
+    gl.uniform1f(cp.uLayoutMode, layoutMode);
+    gl.uniform1f(cp.uContentEdgeX, contentEdgeX);
+    gl.uniform1f(cp.uHorizonY, horizonY);
     gl.uniform1f(cp.uUiScrim, this.uiScrimCurrent);
     gl.uniform1f(cp.uChartRoom, this.chartRoomCurrent);
+    gl.uniform1f(cp.uReveal, this.revealCurrent);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

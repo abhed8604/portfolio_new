@@ -3,6 +3,22 @@ import type { ChartKind } from '../data/portfolio';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let chartUidCounter = 0;
 
+// Shared 3-role cartographic palette (+ muted coral strictly for negative churn risk)
+const PALETTE = {
+  bg: '#070B12',
+  slate: '#5E6B80',
+  slateSoft: 'rgba(94, 107, 128, 0.16)',
+  cyan: '#78C4E6',
+  cyanSoft: 'rgba(120, 196, 230, 0.16)',
+  brass: '#E2B96F',
+  brassSoft: 'rgba(226, 185, 111, 0.14)',
+  risk: '#D97A8A',
+  riskSoft: 'rgba(217, 122, 138, 0.14)',
+  ink: '#F4F0E6',
+  inkMuted: '#C4BEB2',
+  gridDot: 'rgba(244, 240, 230, 0.04)',
+} as const;
+
 export interface ChartSvgOptions {
   readonly compact?: boolean;
 }
@@ -37,7 +53,7 @@ function addBaseGrid(svg: SVGSVGElement, w: number, h: number): void {
       cx: '12',
       cy: '12',
       r: '1',
-      fill: 'rgba(226, 185, 111, 0.14)',
+      fill: PALETTE.gridDot,
     }),
   );
   defs.append(pattern);
@@ -48,7 +64,7 @@ function addBaseGrid(svg: SVGSVGElement, w: number, h: number): void {
       y: '0',
       width: String(w),
       height: String(h),
-      fill: '#070B12',
+      fill: PALETTE.bg,
     }),
   );
   svg.append(
@@ -62,35 +78,113 @@ function addBaseGrid(svg: SVGSVGElement, w: number, h: number): void {
   );
 }
 
-function buildMedallionFull(svg: SVGSVGElement): void {
-  addBaseGrid(svg, 640, 198);
-
+function addPlateHeader(
+  svg: SVGSVGElement,
+  title: string,
+  scopeBadge: string,
+): void {
   svg.append(
     el(
       'text',
       {
-        x: '20',
+        x: '16',
         y: '22',
-        fill: '#E2B96F',
+        fill: PALETTE.brass,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-        'letter-spacing': '0.06em',
+        'font-size': '11',
+        'font-weight': '600',
+        'letter-spacing': '0.07em',
       },
-      'MEDALLION ARCHITECTURE · T-SQL + SCD TYPE 2',
+      title,
     ),
   );
 
-  // Connecting dashed arrows between Bronze -> Silver -> Gold
   svg.append(
-    el('path', {
-      d: 'M190 102 L224 102 M404 102 L438 102',
-      stroke: '#E2B96F',
-      'stroke-width': '1.6',
-      'stroke-dasharray': '4 3',
+    el('rect', {
+      x: '524',
+      y: '10',
+      width: '100',
+      height: '18',
+      rx: '4',
+      fill: 'rgba(244, 240, 230, 0.04)',
+      stroke: 'rgba(226, 185, 111, 0.25)',
     }),
   );
-  svg.append(el('polygon', { points: '222,97 232,102 222,107', fill: '#E2B96F' }));
-  svg.append(el('polygon', { points: '436,97 446,102 436,107', fill: '#7CD3F7' }));
+  svg.append(
+    el(
+      'text',
+      {
+        x: '574',
+        y: '22',
+        'text-anchor': 'middle',
+        fill: PALETTE.inkMuted,
+        'font-family': 'JetBrains Mono, monospace',
+        'font-size': '10',
+        'letter-spacing': '0.06em',
+      },
+      scopeBadge,
+    ),
+  );
+}
+
+function addFooterReadout(
+  svg: SVGSVGElement,
+  leftLegend: string,
+  defaultRightReadout: string,
+): SVGElement {
+  svg.append(
+    el(
+      'text',
+      {
+        x: '16',
+        y: '186',
+        fill: PALETTE.inkMuted,
+        'font-family': 'JetBrains Mono, monospace',
+        'font-size': '11',
+      },
+      leftLegend,
+    ),
+  );
+
+  const readout = el(
+    'text',
+    {
+      x: '624',
+      y: '186',
+      'text-anchor': 'end',
+      fill: PALETTE.brass,
+      'font-family': 'JetBrains Mono, monospace',
+      'font-size': '11',
+    },
+    defaultRightReadout,
+  );
+  svg.append(readout);
+  return readout;
+}
+
+function buildMedallionFull(svg: SVGSVGElement): void {
+  addBaseGrid(svg, 640, 198);
+  addPlateHeader(svg, 'MEDALLION ARCHITECTURE · T-SQL + SCD TYPE 2', '78.8K ROWS');
+
+  const defaultReadout = 'Gold Star Schema · 40% faster BI';
+  const readout = addFooterReadout(
+    svg,
+    'Slate: Raw   ·   Cyan: Transform   ·   Brass: Gold Views',
+    defaultReadout,
+  );
+
+  // Connecting animated dashed arrows between Bronze -> Silver -> Gold
+  svg.append(
+    el('path', {
+      d: 'M188 102 L222 102 M408 102 L442 102',
+      stroke: PALETTE.brass,
+      'stroke-width': '1.6',
+      'stroke-dasharray': '5 4',
+      class: 'svg-flow-dash',
+    }),
+  );
+  svg.append(el('polygon', { points: '220,97 230,102 220,107', fill: PALETTE.cyan }));
+  svg.append(el('polygon', { points: '440,97 450,102 440,107', fill: PALETTE.brass }));
 
   const tiers: readonly {
     x: number;
@@ -99,47 +193,52 @@ function buildMedallionFull(svg: SVGSVGElement): void {
     bg: string;
     line1: string;
     line2: string;
+    note: string;
   }[] = [
     {
-      x: 20,
+      x: 16,
       title: 'BRONZE · RAW',
-      accent: '#E89D6C',
-      bg: 'rgba(232, 157, 108, 0.08)',
+      accent: PALETTE.slate,
+      bg: PALETTE.slateSoft,
       line1: 'ERP + CRM CSVs',
-      line2: '78,882+ rows',
+      line2: 'BULK INSERT staging',
+      note: 'Raw: 18,484 cust + 60,398+ sales',
     },
     {
       x: 234,
       title: 'SILVER · CLEANED',
-      accent: '#7CD3F7',
-      bg: 'rgba(124, 211, 247, 0.08)',
+      accent: PALETTE.cyan,
+      bg: PALETTE.cyanSoft,
       line1: 'T-SQL Stored Procs',
       line2: 'SCD Type 2 history',
+      note: 'Silver: Key & SKU validation gates',
     },
     {
-      x: 448,
+      x: 452,
       title: 'GOLD · STAR SCHEMA',
-      accent: '#73E2A7',
-      bg: 'rgba(115, 226, 167, 0.10)',
+      accent: PALETTE.brass,
+      bg: PALETTE.brassSoft,
       line1: 'fact_sales + 2 dims',
       line2: 'Power BI · 15+ KPIs',
+      note: 'Gold: 40% lower query latency',
     },
   ];
 
   for (const t of tiers) {
-    svg.append(
-      el('rect', {
-        x: String(t.x),
-        y: '40',
-        width: '170',
-        height: '122',
-        rx: '8',
-        fill: t.bg,
-        stroke: t.accent,
-        'stroke-opacity': '0.52',
-      }),
-    );
-    svg.append(
+    const group = el('g', { style: 'cursor: pointer' });
+    const rect = el('rect', {
+      x: String(t.x),
+      y: '40',
+      width: '172',
+      height: '122',
+      rx: '8',
+      fill: t.bg,
+      stroke: t.accent,
+      'stroke-opacity': '0.58',
+      'stroke-width': '1.2',
+    });
+    group.append(rect);
+    group.append(
       el(
         'text',
         {
@@ -147,29 +246,29 @@ function buildMedallionFull(svg: SVGSVGElement): void {
           y: '64',
           fill: t.accent,
           'font-family': 'JetBrains Mono, monospace',
-          'font-size': '12',
+          'font-size': '11',
           'font-weight': '600',
         },
         t.title,
       ),
     );
-    svg.append(
+    group.append(
       el('line', {
         x1: String(t.x + 14),
-        y1: '76',
-        x2: String(t.x + 156),
-        y2: '76',
+        y1: '75',
+        x2: String(t.x + 158),
+        y2: '75',
         stroke: t.accent,
         'stroke-opacity': '0.26',
       }),
     );
-    svg.append(
+    group.append(
       el(
         'text',
         {
           x: String(t.x + 14),
-          y: '106',
-          fill: '#F4F0E6',
+          y: '105',
+          fill: PALETTE.ink,
           'font-family': 'Outfit, sans-serif',
           'font-size': '14',
           'font-weight': '600',
@@ -177,34 +276,33 @@ function buildMedallionFull(svg: SVGSVGElement): void {
         t.line1,
       ),
     );
-    svg.append(
+    group.append(
       el(
         'text',
         {
           x: String(t.x + 14),
-          y: '134',
-          fill: '#C4BEB2',
+          y: '132',
+          fill: PALETTE.inkMuted,
           'font-family': 'JetBrains Mono, monospace',
-          'font-size': '12',
+          'font-size': '11.5',
         },
         t.line2,
       ),
     );
-  }
 
-  svg.append(
-    el(
-      'text',
-      {
-        x: '20',
-        y: '184',
-        fill: '#C4BEB2',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'Tables: dim_customers (18,484)  ·  dim_products  ·  fact_sales (60,398+)',
-    ),
-  );
+    group.addEventListener('mouseenter', () => {
+      rect.setAttribute('stroke', PALETTE.brass);
+      rect.setAttribute('stroke-opacity', '0.95');
+      readout.textContent = t.note;
+    });
+    group.addEventListener('mouseleave', () => {
+      rect.setAttribute('stroke', t.accent);
+      rect.setAttribute('stroke-opacity', '0.58');
+      readout.textContent = defaultReadout;
+    });
+
+    svg.append(group);
+  }
 }
 
 function buildMedallionCompact(svg: SVGSVGElement): void {
@@ -212,18 +310,19 @@ function buildMedallionCompact(svg: SVGSVGElement): void {
   svg.append(
     el('path', {
       d: 'M106 51 L124 51 M232 51 L250 51',
-      stroke: '#E2B96F',
+      stroke: PALETTE.brass,
       'stroke-width': '1.8',
       'stroke-dasharray': '3 3',
+      class: 'svg-flow-dash',
     }),
   );
-  svg.append(el('polygon', { points: '122,46 130,51 122,56', fill: '#E2B96F' }));
-  svg.append(el('polygon', { points: '248,46 256,51 248,56', fill: '#7CD3F7' }));
+  svg.append(el('polygon', { points: '122,46 130,51 122,56', fill: PALETTE.cyan }));
+  svg.append(el('polygon', { points: '248,46 256,51 248,56', fill: PALETTE.brass }));
 
   const cols: readonly { x: number; tag: string; sub: string; color: string }[] = [
-    { x: 12, tag: 'BRONZE', sub: 'Raw CSVs', color: '#E89D6C' },
-    { x: 132, tag: 'SILVER', sub: 'T-SQL SCD2', color: '#7CD3F7' },
-    { x: 258, tag: 'GOLD', sub: 'Star Schema', color: '#73E2A7' },
+    { x: 12, tag: 'BRONZE', sub: 'Raw CSVs', color: PALETTE.slate },
+    { x: 132, tag: 'SILVER', sub: 'T-SQL SCD2', color: PALETTE.cyan },
+    { x: 258, tag: 'GOLD', sub: 'Star Schema', color: PALETTE.brass },
   ];
 
   for (const c of cols) {
@@ -236,7 +335,7 @@ function buildMedallionCompact(svg: SVGSVGElement): void {
         rx: '8',
         fill: 'rgba(255,255,255,0.03)',
         stroke: c.color,
-        'stroke-opacity': '0.58',
+        'stroke-opacity': '0.62',
       }),
     );
     svg.append(
@@ -248,7 +347,7 @@ function buildMedallionCompact(svg: SVGSVGElement): void {
           'text-anchor': 'middle',
           fill: c.color,
           'font-family': 'JetBrains Mono, monospace',
-          'font-size': '14',
+          'font-size': '13',
           'font-weight': '600',
         },
         c.tag,
@@ -261,9 +360,9 @@ function buildMedallionCompact(svg: SVGSVGElement): void {
           x: String(c.x + 46),
           y: '68',
           'text-anchor': 'middle',
-          fill: '#F4F0E6',
+          fill: PALETTE.ink,
           'font-family': 'Outfit, sans-serif',
-          'font-size': '13',
+          'font-size': '12.5',
         },
         c.sub,
       ),
@@ -273,28 +372,23 @@ function buildMedallionCompact(svg: SVGSVGElement): void {
 
 function buildChurnFull(svg: SVGSVGElement): void {
   addBaseGrid(svg, 640, 198);
+  addPlateHeader(svg, 'CONTRACT CHURN & RANDOM FOREST ROC', 'N = 7,032');
 
-  svg.append(
-    el(
-      'text',
-      {
-        x: '20',
-        y: '22',
-        fill: '#E2B96F',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'CONTRACT CHURN (N = 7,032)',
-    ),
+  const defaultReadout = '74.9% Recall · 0.633 F1';
+  const readout = addFooterReadout(
+    svg,
+    'χ² = 1179.55, p < 0.001 · Welch t · ANOVA',
+    defaultReadout,
   );
 
+  // Left half: Contract Churn Contrast
   svg.append(
     el(
       'text',
       {
-        x: '20',
-        y: '54',
-        fill: '#F4F0E6',
+        x: '16',
+        y: '52',
+        fill: PALETTE.ink,
         'font-family': 'Outfit, sans-serif',
         'font-size': '13',
       },
@@ -303,33 +397,33 @@ function buildChurnFull(svg: SVGSVGElement): void {
   );
   svg.append(
     el('rect', {
-      x: '20',
-      y: '62',
-      width: '252',
+      x: '16',
+      y: '60',
+      width: '256',
       height: '20',
       rx: '5',
-      fill: 'rgba(255,255,255,0.06)',
+      fill: 'rgba(255,255,255,0.05)',
     }),
   );
-  svg.append(
-    el('rect', {
-      x: '20',
-      y: '62',
-      width: '192',
-      height: '20',
-      rx: '5',
-      fill: '#F4A4B4',
-    }),
-  );
+  const riskBar = el('rect', {
+    x: '16',
+    y: '60',
+    width: '194',
+    height: '20',
+    rx: '5',
+    fill: PALETTE.risk,
+    class: 'svg-bar-grow',
+  });
+  svg.append(riskBar);
   svg.append(
     el(
       'text',
       {
-        x: '220',
-        y: '77',
-        fill: '#F4F0E6',
+        x: '218',
+        y: '74.5',
+        fill: PALETTE.ink,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11.5',
         'font-weight': '600',
       },
       '42.7%',
@@ -340,9 +434,9 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '20',
-        y: '110',
-        fill: '#F4F0E6',
+        x: '16',
+        y: '108',
+        fill: PALETTE.ink,
         'font-family': 'Outfit, sans-serif',
         'font-size': '13',
       },
@@ -351,33 +445,33 @@ function buildChurnFull(svg: SVGSVGElement): void {
   );
   svg.append(
     el('rect', {
-      x: '20',
-      y: '118',
-      width: '252',
+      x: '16',
+      y: '116',
+      width: '256',
       height: '20',
       rx: '5',
-      fill: 'rgba(255,255,255,0.06)',
+      fill: 'rgba(255,255,255,0.05)',
     }),
   );
-  svg.append(
-    el('rect', {
-      x: '20',
-      y: '118',
-      width: '16',
-      height: '20',
-      rx: '4',
-      fill: '#73E2A7',
-    }),
-  );
+  const safeBar = el('rect', {
+    x: '16',
+    y: '116',
+    width: '16',
+    height: '20',
+    rx: '4',
+    fill: PALETTE.cyan,
+    class: 'svg-bar-grow',
+  });
+  svg.append(safeBar);
   svg.append(
     el(
       'text',
       {
-        x: '46',
-        y: '133',
-        fill: '#73E2A7',
+        x: '42',
+        y: '130.5',
+        fill: PALETTE.cyan,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11.5',
         'font-weight': '600',
       },
       '2.8%',
@@ -388,35 +482,22 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '20',
-        y: '166',
-        fill: '#C4BEB2',
+        x: '16',
+        y: '158',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11',
       },
-      'χ² = 1179.55, p < 0.001',
-    ),
-  );
-  svg.append(
-    el(
-      'text',
-      {
-        x: '20',
-        y: '186',
-        fill: '#E2B96F',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'Welch t · ANOVA · Tukey HSD',
+      '15.3x contract churn ratio',
     ),
   );
 
   svg.append(
     el('line', {
-      x1: '316',
-      y1: '16',
-      x2: '316',
-      y2: '186',
+      x1: '308',
+      y1: '36',
+      x2: '308',
+      y2: '164',
       stroke: 'rgba(226, 185, 111, 0.22)',
       'stroke-dasharray': '3 3',
     }),
@@ -427,72 +508,85 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '348',
-        y: '22',
-        fill: '#7CD3F7',
+        x: '364',
+        y: '48',
+        fill: PALETTE.cyan,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11',
         'font-weight': '600',
       },
-      'ROC CURVE · 0.837 AUC',
+      'ILLUSTRATIVE ROC · 0.837 AUC',
     ),
   );
 
   svg.append(
     el('rect', {
-      x: '378',
-      y: '36',
-      width: '232',
-      height: '116',
+      x: '364',
+      y: '56',
+      width: '256',
+      height: '96',
       fill: 'rgba(255,255,255,0.02)',
-      stroke: 'rgba(226, 185, 111, 0.28)',
+      stroke: 'rgba(226, 185, 111, 0.24)',
     }),
   );
   svg.append(
     el('line', {
-      x1: '378',
+      x1: '364',
       y1: '152',
-      x2: '610',
-      y2: '36',
-      stroke: 'rgba(196, 190, 178, 0.42)',
+      x2: '620',
+      y2: '56',
+      stroke: PALETTE.slate,
+      'stroke-opacity': '0.65',
       'stroke-dasharray': '4 4',
     }),
   );
   svg.append(
     el('path', {
-      d: 'M378 152 C386 80, 424 46, 502 40 L610 36 L610 152 Z',
-      fill: 'rgba(124, 211, 247, 0.16)',
+      d: 'M364 152 C372 92, 412 64, 496 59 L620 56 L620 152 Z',
+      fill: PALETTE.cyanSoft,
     }),
   );
-  svg.append(
-    el('path', {
-      d: 'M378 152 C386 80, 424 46, 502 40 L610 36',
-      fill: 'none',
-      stroke: '#7CD3F7',
-      'stroke-width': '2.5',
-    }),
-  );
-  svg.append(
-    el('circle', {
-      cx: '434',
-      cy: '64',
-      r: '4.5',
-      fill: '#73E2A7',
-      stroke: '#070B12',
-      'stroke-width': '1.5',
-    }),
-  );
+  const rocCurve = el('path', {
+    d: 'M364 152 C372 92, 412 64, 496 59 L620 56',
+    fill: 'none',
+    stroke: PALETTE.cyan,
+    'stroke-width': '2.4',
+    style: '--dash-len: 320',
+    class: 'svg-line-draw',
+  });
+  svg.append(rocCurve);
+
+  const opDot = el('circle', {
+    cx: '422',
+    cy: '80',
+    r: '5',
+    fill: PALETTE.brass,
+    stroke: PALETTE.bg,
+    'stroke-width': '1.6',
+    class: 'svg-dot-pop',
+    style: 'cursor: pointer',
+  });
+  svg.append(opDot);
+
+  opDot.addEventListener('mouseenter', () => {
+    opDot.setAttribute('r', '6.5');
+    readout.textContent = 'Operating pt: 74.9% Recall · 0.633 F1';
+  });
+  opDot.addEventListener('mouseleave', () => {
+    opDot.setAttribute('r', '5');
+    readout.textContent = defaultReadout;
+  });
 
   svg.append(
     el(
       'text',
       {
-        x: '368',
-        y: '44',
+        x: '356',
+        y: '64',
         'text-anchor': 'end',
-        fill: '#C4BEB2',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '10.5',
       },
       '1.0',
     ),
@@ -501,12 +595,12 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '368',
+        x: '356',
         y: '154',
         'text-anchor': 'end',
-        fill: '#C4BEB2',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '10.5',
       },
       '0',
     ),
@@ -515,12 +609,12 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '350',
-        y: '98',
+        x: '336',
+        y: '108',
         'text-anchor': 'middle',
-        fill: '#C4BEB2',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '10.5',
       },
       'TPR',
     ),
@@ -529,27 +623,14 @@ function buildChurnFull(svg: SVGSVGElement): void {
     el(
       'text',
       {
-        x: '494',
-        y: '170',
+        x: '492',
+        y: '166',
         'text-anchor': 'middle',
-        fill: '#C4BEB2',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '10.5',
       },
       'FPR  (0.0 → 1.0)',
-    ),
-  );
-  svg.append(
-    el(
-      'text',
-      {
-        x: '378',
-        y: '188',
-        fill: '#73E2A7',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      '74.9% Recall  ·  0.633 F1',
     ),
   );
 }
@@ -563,14 +644,24 @@ function buildChurnCompact(svg: SVGSVGElement): void {
       {
         x: '14',
         y: '26',
-        fill: '#F4F0E6',
+        fill: PALETTE.ink,
         'font-family': 'Outfit, sans-serif',
-        'font-size': '13',
+        'font-size': '12.5',
       },
       'Monthly 42.7%',
     ),
   );
-  svg.append(el('rect', { x: '14', y: '34', width: '148', height: '13', rx: '4', fill: '#F4A4B4' }));
+  svg.append(
+    el('rect', {
+      x: '14',
+      y: '34',
+      width: '148',
+      height: '13',
+      rx: '4',
+      fill: PALETTE.risk,
+      class: 'svg-bar-grow',
+    }),
+  );
 
   svg.append(
     el(
@@ -578,14 +669,24 @@ function buildChurnCompact(svg: SVGSVGElement): void {
       {
         x: '14',
         y: '68',
-        fill: '#73E2A7',
+        fill: PALETTE.cyan,
         'font-family': 'Outfit, sans-serif',
-        'font-size': '13',
+        'font-size': '12.5',
       },
       '2-Year 2.8%',
     ),
   );
-  svg.append(el('rect', { x: '14', y: '76', width: '16', height: '13', rx: '3', fill: '#73E2A7' }));
+  svg.append(
+    el('rect', {
+      x: '14',
+      y: '76',
+      width: '16',
+      height: '13',
+      rx: '3',
+      fill: PALETTE.cyan,
+      class: 'svg-bar-grow',
+    }),
+  );
 
   svg.append(
     el('rect', {
@@ -603,22 +704,36 @@ function buildChurnCompact(svg: SVGSVGElement): void {
       y1: '86',
       x2: '342',
       y2: '14',
-      stroke: 'rgba(196, 190, 178, 0.4)',
+      stroke: PALETTE.slate,
+      'stroke-opacity': '0.65',
       'stroke-dasharray': '3 3',
     }),
   );
   svg.append(
     el('path', {
       d: 'M204 86 C210 40, 236 20, 286 16 L342 14 L342 86 Z',
-      fill: 'rgba(124, 211, 247, 0.16)',
+      fill: PALETTE.cyanSoft,
     }),
   );
   svg.append(
     el('path', {
       d: 'M204 86 C210 40, 236 20, 286 16 L342 14',
       fill: 'none',
-      stroke: '#7CD3F7',
+      stroke: PALETTE.cyan,
       'stroke-width': '2.4',
+      style: '--dash-len: 200',
+      class: 'svg-line-draw',
+    }),
+  );
+  svg.append(
+    el('circle', {
+      cx: '234',
+      cy: '32',
+      r: '3.5',
+      fill: PALETTE.brass,
+      stroke: PALETTE.bg,
+      'stroke-width': '1.2',
+      class: 'svg-dot-pop',
     }),
   );
   svg.append(
@@ -628,119 +743,102 @@ function buildChurnCompact(svg: SVGSVGElement): void {
         x: '273',
         y: '99',
         'text-anchor': 'middle',
-        fill: '#7CD3F7',
+        fill: PALETTE.cyan,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11',
       },
-      'TPR vs FPR',
+      'ROC · 0.837 AUC',
     ),
   );
 }
 
 function buildInventoryFull(svg: SVGSVGElement): void {
   addBaseGrid(svg, 640, 198);
+  addPlateHeader(svg, 'WEEKLY PROFIT DENSITY · PULP 25-SEG LP', '5,000 WEEKS');
 
-  svg.append(
-    el(
-      'text',
-      {
-        x: '20',
-        y: '22',
-        fill: '#E2B96F',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'WEEKLY PROFIT DENSITY (5,000 MONTE CARLO WEEKS)',
-    ),
+  const defaultReadout = 'Caps: $6,000 · 350 sq. ft.';
+  const readout = addFooterReadout(
+    svg,
+    'Slate Dashed: Heuristic   ·   Cyan Solid: PuLP LP',
+    defaultReadout,
   );
 
-  // Baseline axis at y = 160
+  // Baseline axis at y = 158
   svg.append(
     el('line', {
-      x1: '40',
-      y1: '160',
-      x2: '600',
-      y2: '160',
-      stroke: 'rgba(226, 185, 111, 0.30)',
+      x1: '32',
+      y1: '158',
+      x2: '608',
+      y2: '158',
+      stroke: 'rgba(226, 185, 111, 0.28)',
     }),
   );
 
-  // Callout label strictly anchored above both curve peaks (y = 50) -> NEVER strikes through curves
+  // Brass +9.9% Mean Shift Vector strictly above peaks
   svg.append(
     el('line', {
       x1: '246',
-      y1: '50',
+      y1: '56',
       x2: '394',
-      y2: '50',
-      stroke: '#73E2A7',
+      y2: '56',
+      stroke: PALETTE.brass,
       'stroke-width': '1.8',
+      style: '--dash-len: 160',
+      class: 'svg-line-draw',
     }),
   );
-  svg.append(el('polygon', { points: '390,45 400,50 390,55', fill: '#73E2A7' }));
+  svg.append(
+    el('polygon', {
+      points: '390,51 400,56 390,61',
+      fill: PALETTE.brass,
+      class: 'svg-dot-pop',
+    }),
+  );
   svg.append(
     el(
       'text',
       {
         x: '323',
-        y: '41',
+        y: '46',
         'text-anchor': 'middle',
-        fill: '#73E2A7',
+        fill: PALETTE.brass,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11.5',
         'font-weight': '600',
       },
       '+9.9% Mean ($30K+/yr)',
     ),
   );
 
-  // Baseline heuristic distribution (peak cleanly at x = 246, y = 84)
+  // Baseline heuristic distribution
   svg.append(
     el('path', {
-      d: 'M64 160 C136 156, 182 86, 246 84 C310 82, 356 154, 444 160 Z',
-      fill: 'rgba(196, 190, 178, 0.14)',
-      stroke: 'rgba(196, 190, 178, 0.65)',
+      d: 'M64 158 C136 154, 182 88, 246 86 C310 84, 356 152, 444 158 Z',
+      fill: PALETTE.slateSoft,
+      stroke: PALETTE.slate,
       'stroke-width': '1.6',
       'stroke-dasharray': '4 3',
     }),
   );
 
-  // 25-segment PuLP LP optimized distribution (peak cleanly at x = 398, y = 68)
-  svg.append(
-    el('path', {
-      d: 'M186 160 C264 156, 318 70, 398 68 C478 66, 524 150, 586 160 Z',
-      fill: 'rgba(124, 211, 247, 0.22)',
-      stroke: '#7CD3F7',
-      'stroke-width': '2.4',
-    }),
-  );
+  // 25-segment PuLP LP optimized distribution
+  const lpCurve = el('path', {
+    d: 'M186 158 C264 154, 318 72, 398 70 C478 68, 524 148, 586 158 Z',
+    fill: PALETTE.cyanSoft,
+    stroke: PALETTE.cyan,
+    'stroke-width': '2.4',
+    style: 'cursor: pointer',
+  });
+  svg.append(lpCurve);
 
-  svg.append(
-    el(
-      'text',
-      {
-        x: '40',
-        y: '184',
-        fill: '#C4BEB2',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'Dashed: Heuristic   ·   Solid: 25-Seg PuLP LP',
-    ),
-  );
-  svg.append(
-    el(
-      'text',
-      {
-        x: '600',
-        y: '184',
-        'text-anchor': 'end',
-        fill: '#E2B96F',
-        'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
-      },
-      'Caps: $6,000 · 350 sq. ft.',
-    ),
-  );
+  lpCurve.addEventListener('mouseenter', () => {
+    lpCurve.setAttribute('stroke', PALETTE.brass);
+    readout.textContent = 'LP Peak: +7.3% P5 · 65.8% Service';
+  });
+  lpCurve.addEventListener('mouseleave', () => {
+    lpCurve.setAttribute('stroke', PALETTE.cyan);
+    readout.textContent = defaultReadout;
+  });
 }
 
 function buildInventoryCompact(svg: SVGSVGElement): void {
@@ -762,11 +860,11 @@ function buildInventoryCompact(svg: SVGSVGElement): void {
       y1: '23',
       x2: '226',
       y2: '23',
-      stroke: '#73E2A7',
+      stroke: PALETTE.brass,
       'stroke-width': '1.8',
     }),
   );
-  svg.append(el('polygon', { points: '222,18 232,23 222,28', fill: '#73E2A7' }));
+  svg.append(el('polygon', { points: '222,18 232,23 222,28', fill: PALETTE.brass }));
   svg.append(
     el(
       'text',
@@ -774,9 +872,9 @@ function buildInventoryCompact(svg: SVGSVGElement): void {
         x: '176',
         y: '15',
         'text-anchor': 'middle',
-        fill: '#73E2A7',
+        fill: PALETTE.brass,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11.5',
         'font-weight': '600',
       },
       '+9.9% Mean Profit',
@@ -786,8 +884,8 @@ function buildInventoryCompact(svg: SVGSVGElement): void {
   svg.append(
     el('path', {
       d: 'M24 82 C66 78, 92 40, 126 38 C160 36, 188 76, 240 82 Z',
-      fill: 'rgba(196, 190, 178, 0.14)',
-      stroke: 'rgba(196, 190, 178, 0.65)',
+      fill: PALETTE.slateSoft,
+      stroke: PALETTE.slate,
       'stroke-width': '1.6',
       'stroke-dasharray': '4 3',
     }),
@@ -796,8 +894,8 @@ function buildInventoryCompact(svg: SVGSVGElement): void {
   svg.append(
     el('path', {
       d: 'M102 82 C148 78, 180 34, 230 32 C280 30, 308 74, 336 82 Z',
-      fill: 'rgba(124, 211, 247, 0.22)',
-      stroke: '#7CD3F7',
+      fill: PALETTE.cyanSoft,
+      stroke: PALETTE.cyan,
       'stroke-width': '2.4',
     }),
   );
@@ -809,11 +907,11 @@ function buildInventoryCompact(svg: SVGSVGElement): void {
         x: '180',
         y: '98',
         'text-anchor': 'middle',
-        fill: '#C4BEB2',
+        fill: PALETTE.inkMuted,
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': '12',
+        'font-size': '11',
       },
-      'Baseline vs 25-Seg PuLP LP',
+      'Heuristic vs 25-Seg PuLP LP',
     ),
   );
 }

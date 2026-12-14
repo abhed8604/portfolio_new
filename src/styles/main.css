@@ -6,34 +6,40 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Chronological dawn-to-night accent sequence (Overview -> Projects -> Experience -> Toolkit -> Contact) */
+/* Chronological dawn-to-night desaturated accent sequence (Overview -> Projects -> Experience -> Toolkit -> Contact) */
 :root,
 html[data-chapter="0"] {
-  --accent: #73e2a7;
+  --accent: #6ccfa0;
   --accent-warm: #e2b96f;
   --ink-primary: #f4f0e6;
   --ink-secondary: #c4beb2;
   --brass-hairline: rgba(226, 185, 111, 0.28);
-  --surface-panel: rgba(9, 13, 21, 0.90);
+  --surface-panel: rgba(9, 13, 21, 0.88);
 }
 
 html[data-chapter="1"] {
-  --accent: #7cd3f7;
+  --accent: #78c4e6;
   --accent-warm: #e2b96f;
 }
 
 html[data-chapter="2"] {
-  --accent: #f4a4b4;
+  --accent: #df9aa8;
   --accent-warm: #e2b96f;
 }
 
 html[data-chapter="3"] {
-  --accent: #93d5ff;
+  --accent: #8cc4ea;
   --accent-warm: #e2b96f;
 }
 
 html[data-chapter="4"] {
-  --accent: #6ce5dc;
+  --accent: #68c9c3;
+  --accent-warm: #e2b96f;
+}
+
+/* Ship's Log always stays anchored to warm brass regardless of prior scroll chapter */
+html[data-view="log"] {
+  --accent: #e2b96f;
   --accent-warm: #e2b96f;
 }
 
@@ -44,6 +50,7 @@ html[data-chapter="4"] {
     color: var(--ink-primary);
     font-family: var(--font-sans);
     scroll-padding-top: 64px;
+    scrollbar-gutter: stable;
     overflow-x: clip;
     @media (prefers-reduced-motion: no-preference) {
       scroll-behavior: smooth;
@@ -76,7 +83,7 @@ html[data-chapter="4"] {
   }
 
   :where(a:any-link, button, input, textarea):focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-warm);
     outline-offset: 2px;
   }
 }
@@ -94,14 +101,14 @@ body.webgl-fallback::before {
   background-size: 6px 6px, 100% 100%;
 }
 
-/* Closed Display Scale with aligned lining-nums across all headings & KPI numerals */
+/* Display Serif strictly for editorial display headings & dock sea title */
 .font-display {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
 }
 
 .type-h1 {
-  font-size: clamp(2.2rem, 4vw, 3.2rem);
+  font-size: clamp(2.15rem, 3.8vw, 3.05rem);
   line-height: 1.06;
 }
 
@@ -110,17 +117,25 @@ body.webgl-fallback::before {
   line-height: 1.1;
 }
 
+/* Card titles use Outfit semibold/medium for crisp contrast alongside JetBrains Mono */
 .type-card-title {
-  font-size: clamp(1.25rem, 1.5vw, 1.375rem);
-  line-height: 1.24;
+  font-family: var(--font-sans);
+  font-size: clamp(1.125rem, 1.35vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
+}
+
+.kpi-num {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Whisper-quiet top chrome: soft wide feather fade, auto-hide on downward scroll */
 .atlas-header {
   background: linear-gradient(
     to bottom,
-    rgba(7, 11, 18, 0.58) 0%,
-    rgba(7, 11, 18, 0.24) 56%,
+    rgba(7, 11, 18, 0.68) 0%,
+    rgba(7, 11, 18, 0.28) 58%,
     rgba(7, 11, 18, 0) 100%
   );
   transition: opacity 280ms ease;
@@ -148,12 +163,13 @@ html.header-hidden .atlas-header-content {
   pointer-events: none;
 }
 
+/* Bottom viewport feather scrim mirroring top header scrim */
 .dock-bottom-scrim {
   background: linear-gradient(
     to top,
-    rgba(7, 11, 18, 0.84) 0%,
-    rgba(7, 11, 18, 0.34) 54%,
-    rgba(7, 11, 18, 0) 100%
+    rgba(9, 13, 21, 0.92) 0%,
+    rgba(9, 13, 21, 0.50) 52%,
+    rgba(9, 13, 21, 0) 100%
   );
   transition: opacity 380ms ease;
   @media (prefers-reduced-motion: reduce) {
@@ -194,11 +210,14 @@ html.horizon-view .dock-bottom-scrim {
   opacity: 0.22;
 }
 
-/* Scene View idle fade after 2s pointer inactivity */
+/* Scene View idle fade after 2s pointer inactivity (keep dock accessible so Exit/Back never vanishes) */
 html.horizon-view.scene-chrome-idle .atlas-header-content,
-html.horizon-view.scene-chrome-idle .log-pose-bar,
 html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
   opacity: 0;
+}
+
+html.horizon-view.scene-chrome-idle .log-pose-bar {
+  opacity: 0.78;
 }
 
 .hero-copy-shadow {
@@ -209,7 +228,9 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
 }
 
 .surface-pill {
-  background: rgba(9, 13, 21, 0.88);
+  background: rgba(9, 13, 21, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(244, 240, 230, 0.14);
   transition:
     border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -217,13 +238,15 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
     color 220ms ease;
 }
 
-/* Cards breathe cleanly at 0.82 on mobile and 0.90 on desktop */
+/* 3-tier inverted card opacity: stronger shield on mobile/tablet where canvas focal point sits behind cards */
 .surface-card {
-  background: rgba(9, 13, 21, 0.82);
-  border: 1px solid rgba(244, 240, 230, 0.14);
+  background: rgba(9, 13, 21, 0.93);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(244, 240, 230, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(226, 185, 111, 0.12),
-    0 12px 30px -16px rgba(0, 0, 0, 0.56);
+    inset 0 1px 0 rgba(244, 240, 230, 0.08),
+    0 18px 40px -18px rgba(3, 6, 12, 0.72);
   transition:
     border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
     color 900ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -231,7 +254,96 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
 
 @media (min-width: 768px) {
   .surface-card {
+    background: rgba(9, 13, 21, 0.90);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .surface-card {
     background: var(--surface-panel);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+/* Short recruiter laptop guard (e.g., 1280x720, 1366x768, scaled 1080p) */
+@media (min-width: 1024px) and (max-height: 780px) {
+  .atlas-header {
+    height: 4rem;
+    padding-top: 0.75rem;
+  }
+
+  .type-h1 {
+    font-size: clamp(1.95rem, 3.1vw, 2.55rem);
+  }
+
+  .short-laptop-hero {
+    min-height: calc(100dvh - 64px);
+    padding-top: 4rem;
+    padding-bottom: 4.5rem;
+  }
+
+  .short-laptop-section {
+    padding-top: 3.25rem;
+    padding-bottom: 4.75rem;
+  }
+
+  .short-laptop-section .section-hdr {
+    margin-bottom: 0.625rem;
+  }
+
+  .short-laptop-section .type-h2 {
+    font-size: 1.55rem;
+    margin-top: 0.125rem;
+  }
+
+  .short-laptop-card {
+    padding: 0.75rem 1rem;
+  }
+
+  .short-laptop-card [role='tab'] {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .short-laptop-stage {
+    padding-top: 0.5rem;
+  }
+
+  .short-laptop-chart svg {
+    max-height: 128px;
+    width: 100%;
+  }
+
+  .short-laptop-kpis {
+    margin-top: 0.5rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  .short-laptop-title {
+    margin-top: 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .short-laptop-summary {
+    margin-top: 0.25rem;
+    line-height: 1.45;
+  }
+
+  .short-laptop-stack {
+    margin-top: 0.375rem;
+  }
+
+  .short-laptop-footer {
+    margin-top: 0.5rem;
+    padding-top: 0.375rem;
+  }
+
+  .short-laptop-textarea {
+    min-height: 4.25rem;
   }
 }
 
@@ -281,17 +393,34 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
   transition: border-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Primary CTAs anchored in warm brass across all 5 chapters */
 .accent-cta {
-  background-color: var(--accent);
+  background-color: #e2b96f;
   color: #090d15;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -12px rgba(226, 185, 111, 0.42);
   transition:
-    background-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 900ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 120ms ease;
+    background-color 180ms ease,
+    transform 120ms ease,
+    box-shadow 180ms ease;
 }
 
 .accent-cta:hover {
-  background-color: color-mix(in srgb, var(--accent) 85%, #ffffff 15%);
+  background-color: #ecc986;
+}
+
+.tactile-press {
+  transition:
+    transform 120ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease;
+}
+
+.tactile-press:active {
+  transform: translateY(1px) scale(0.985);
 }
 
 .accent-dot {
@@ -331,9 +460,177 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
   }
 }
 
+/* Projects sliding active tab bar & stage plate crossfade */
+.project-tab-indicator {
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stage-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.project-stage-enter {
+  animation: stage-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Section entrance reveal (bypassed cleanly on dock jump & reduced-motion) */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--reveal-index, 0) * 60ms);
+}
+
+.reveal-section.is-visible,
+.reveal-section.reveal-instant {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-section.reveal-instant {
+  transition-delay: 0ms;
+}
+
+/* SVG Instrument Plate Animations (paused when motion-paused or reduced-motion) */
+@keyframes svg-dash-flow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes svg-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes svg-line-draw {
+  from {
+    stroke-dashoffset: var(--dash-len, 320);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes svg-dot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.svg-flow-dash {
+  animation: svg-dash-flow 1.8s linear infinite;
+}
+
+.svg-bar-grow {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: svg-bar-grow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.svg-line-draw {
+  stroke-dasharray: var(--dash-len, 320);
+  stroke-dashoffset: var(--dash-len, 320);
+  animation: svg-line-draw 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.svg-dot-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: svg-dot-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+}
+
+body.motion-paused .svg-flow-dash {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-press:active {
+    transform: none;
+  }
+  .project-tab-indicator,
+  .reveal-section,
+  .svg-flow-dash,
+  .svg-bar-grow,
+  .svg-line-draw,
+  .svg-dot-pop,
+  .project-stage-enter {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* Lightweight Syntax Highlighting inside Ship's Log */
+.tok-kw {
+  color: #e2b96f;
+  font-weight: 500;
+}
+.tok-str {
+  color: #78c4e6;
+}
+.tok-num {
+  color: #8cc4ea;
+}
+.tok-com {
+  color: #7e8a9e;
+  font-style: italic;
+}
+.tok-fn {
+  color: #6ccfa0;
+}
+
+/* Case Study enter transition */
+@keyframes log-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.log-view-enter {
+  animation: log-view-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-view-enter {
+    animation: none;
+  }
+}
+
 .field-control {
   background: rgba(7, 11, 18, 0.88);
-  border: 1px solid rgba(244, 240, 230, 0.24);
+  border: 1px solid rgba(244, 240, 230, 0.22);
   color: var(--ink-primary);
   font-size: max(1rem, 1em);
   transition: border-color 220ms ease;
@@ -344,7 +641,7 @@ html.horizon-view.scene-chrome-idle .dock-bottom-scrim {
 }
 
 .field-control:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--accent-warm);
 }
 
 .field-control:is(:user-invalid, .field-invalid) {

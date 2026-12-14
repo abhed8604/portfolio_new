@@ -11,7 +11,7 @@ uniform sampler2D uFgTexDrum;
 uniform float uTime;
 uniform float uAspect;
 uniform vec2 uPointer;
-uniform float uIsDesktop;
+uniform float uLayoutMode;
 uniform vec4 uFgWeights;
 uniform float uOpacityScale;
 uniform vec2 uSunPos;
@@ -54,10 +54,11 @@ void main() {
     discard;
   }
 
+  float isWide = step(1.5, uLayoutMode);
   vec2 foreParallax = uPointer * 0.0208;
-  float fgW = uIsDesktop > 0.5 ? 0.44 : 0.42;
+  float fgW = isWide > 0.5 ? 0.44 : 0.40;
   float fgH = fgW * uAspect / 1.6;
-  float maxH = uIsDesktop > 0.5 ? 0.50 : 0.24;
+  float maxH = isWide > 0.5 ? 0.50 : 0.22;
   if (fgH > maxH) {
     fgH = maxH;
     fgW = fgH * 1.6 / max(0.25, uAspect);

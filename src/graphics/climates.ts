@@ -41,6 +41,9 @@ export interface MutableClimateState {
   shipScale: number;
   particleColor: [number, number, number];
   particleDrift: [number, number];
+  bloomScale: number;
+  waveSpeed: number;
+  waveAmp: number;
 }
 
 export function createMutableClimateState(): MutableClimateState {
@@ -68,6 +71,9 @@ export function createMutableClimateState(): MutableClimateState {
     shipScale: c.shipScale,
     particleColor: [c.particleColor[0], c.particleColor[1], c.particleColor[2]],
     particleDrift: [c.particleDrift[0], c.particleDrift[1]],
+    bloomScale: c.bloomScale,
+    waveSpeed: c.waveSpeed,
+    waveAmp: c.waveAmp,
   };
 }
 
@@ -127,4 +133,7 @@ export function interpolateClimate(
 
   lerpVec3(out.particleColor, a.particleColor, b.particleColor, t);
   lerpVec2(out.particleDrift, a.particleDrift, b.particleDrift, t);
+  out.bloomScale = a.bloomScale + (b.bloomScale - a.bloomScale) * t;
+  out.waveSpeed = a.waveSpeed + (b.waveSpeed - a.waveSpeed) * t;
+  out.waveAmp = a.waveAmp + (b.waveAmp - a.waveAmp) * t;
 }

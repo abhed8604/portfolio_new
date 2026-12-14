@@ -26,10 +26,12 @@ export function createContactSection(
   const contactSection = document.createElement('section');
   contactSection.id = CHAPTERS[4].sectionId;
   contactSection.dataset.chapter = '4';
-  contactSection.className = 'pt-20 pb-8 md:pt-24 md:pb-10';
+  contactSection.style.setProperty('--reveal-index', '3');
+  contactSection.className =
+    'short-laptop-section reveal-section min-h-[100dvh] pt-24 pb-32 md:pb-28 lg:pt-28 lg:pb-28';
 
   const headingWrap = document.createElement('div');
-  headingWrap.className = 'mb-6';
+  headingWrap.className = 'mb-4';
   const cap = document.createElement('p');
   cap.className =
     'accent-warm-text hero-copy-shadow font-mono text-xs font-medium tracking-[0.14em] uppercase';
@@ -42,40 +44,46 @@ export function createContactSection(
   contactSection.append(headingWrap);
 
   const contactCard = document.createElement('div');
-  contactCard.className = 'surface-card rounded-xl p-4 sm:p-6';
+  contactCard.className = 'surface-card short-laptop-card rounded-xl p-4 sm:p-5';
 
   const introLine = document.createElement('p');
   introLine.className = 'ink-secondary text-sm leading-relaxed';
   introLine.textContent =
     'Open to full-time Data Analyst, BI, and ML roles. Reach out directly by email or send a message below.';
 
-  // Aligned 2-row action grid: full-width email CTA + single-line 3-col utility row
+  // Compact dark-surface email bar (email on left, inline Copy on right) + 2-col social row
   const actionStack = document.createElement('div');
-  actionStack.className = 'dotted-brass-divider mt-4 space-y-2.5 pb-4';
+  actionStack.className = 'dotted-brass-divider mt-3.5 space-y-2 pb-3.5';
 
-  const emailCta = document.createElement('a');
-  emailCta.href = `mailto:${PROFILE.email}`;
-  emailCta.className =
-    'accent-cta active:scale-[0.98] flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-sans text-sm font-semibold shadow-md';
-  emailCta.append(mailIcon('h-4 w-4 shrink-0'), document.createTextNode(PROFILE.email));
+  const emailBar = document.createElement('div');
+  emailBar.className =
+    'flex min-h-11 items-center justify-between gap-2 rounded-lg border border-[rgba(226,185,111,0.28)] bg-white/[0.04] px-3 py-1.5';
 
-  const utilityGrid = document.createElement('div');
-  utilityGrid.className = 'grid grid-cols-3 gap-2';
+  const emailLink = document.createElement('a');
+  emailLink.href = `mailto:${PROFILE.email}`;
+  emailLink.className =
+    'ink-primary tactile-press inline-flex min-w-0 items-center gap-2 truncate font-mono text-xs font-medium transition-colors hover:text-[#E2B96F] sm:text-sm';
+  emailLink.append(
+    mailIcon('accent-warm-text h-4 w-4 shrink-0'),
+    document.createTextNode(PROFILE.email),
+  );
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.setAttribute('aria-label', `Copy email address ${PROFILE.email}`);
   copyBtn.className =
-    'ink-primary active:scale-[0.98] inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(244,240,230,0.20)] bg-white/5 px-2 py-2 text-xs font-medium whitespace-nowrap transition-colors hover:border-[rgba(226,185,111,0.55)] hover:bg-white/10';
-  const copySvg = copyIcon('accent-warm-text h-4 w-4 shrink-0');
-  const checkSvg = checkIcon('accent-text h-4 w-4 shrink-0');
+    'ink-primary tactile-press inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[rgba(244,240,230,0.18)] bg-white/5 px-2.5 font-mono text-xs font-medium whitespace-nowrap transition-colors hover:border-[rgba(226,185,111,0.55)] hover:bg-white/10';
+  const copySvg = copyIcon('accent-warm-text h-3.5 w-3.5 shrink-0');
+  const checkSvg = checkIcon('accent-text h-3.5 w-3.5 shrink-0');
   const copyText = document.createElement('span');
   copyText.textContent = 'Copy';
   copyBtn.append(copySvg, copyText);
 
+  emailBar.append(emailLink, copyBtn);
+
   const copyStatus = document.createElement('p');
   copyStatus.setAttribute('aria-live', 'polite');
-  copyStatus.className = 'accent-text mt-2 min-h-5 font-mono text-xs';
+  copyStatus.className = 'accent-text min-h-4 font-mono text-xs empty:hidden';
 
   let copyTimer: number | null = null;
   copyBtn.addEventListener('click', () => {
@@ -93,7 +101,7 @@ export function createContactSection(
         if (copyStatus.textContent?.startsWith('Copied')) {
           copyStatus.textContent = '';
         }
-      }, 2800);
+      }, 2000);
     };
 
     if (navigator.clipboard?.writeText) {
@@ -103,7 +111,8 @@ export function createContactSection(
     }
   });
 
-  utilityGrid.append(copyBtn);
+  const utilityGrid = document.createElement('div');
+  utilityGrid.className = 'grid grid-cols-2 gap-2';
 
   for (const s of PROFILE.socials) {
     const a = document.createElement('a');
@@ -111,8 +120,11 @@ export function createContactSection(
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.className =
-      'ink-primary active:scale-[0.98] inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[rgba(244,240,230,0.20)] bg-white/5 px-2 py-2 text-xs font-medium whitespace-nowrap transition-colors hover:border-[rgba(226,185,111,0.55)] hover:bg-white/10';
-    a.append(socialIcon(s.id, 'accent-warm-text h-4 w-4 shrink-0'), document.createTextNode(s.label));
+      'ink-primary tactile-press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[rgba(244,240,230,0.16)] bg-white/[0.04] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors hover:border-[rgba(226,185,111,0.55)] hover:bg-white/[0.08]';
+    a.append(
+      socialIcon(s.id, 'accent-warm-text h-3.5 w-3.5 shrink-0'),
+      document.createTextNode(`${s.label} ↗`),
+    );
     utilityGrid.append(a);
   }
 
@@ -121,11 +133,11 @@ export function createContactSection(
   trustNote.textContent =
     'Typically replies within 24 hours · Based in India, open to relocation/remote';
 
-  actionStack.append(emailCta, utilityGrid, trustNote);
+  actionStack.append(emailBar, copyStatus, utilityGrid, trustNote);
 
   const form = document.createElement('form');
   form.noValidate = true;
-  form.className = 'mt-3 space-y-4';
+  form.className = 'mt-3.5 space-y-3';
 
   const honeypot = document.createElement('input');
   honeypot.type = 'text';
@@ -173,12 +185,12 @@ export function createContactSection(
         control.spellcheck = false;
       }
       if (opts.minLength) control.minLength = opts.minLength;
-      control.className = 'field-control min-h-11 rounded-lg px-3.5 py-2.5 text-base sm:text-sm';
+      control.className = 'field-control min-h-10 rounded-lg px-3 py-2 text-base sm:text-sm';
     } else {
-      control.rows = 4;
+      control.rows = 3;
       if (opts.minLength) control.minLength = opts.minLength;
       control.className =
-        'field-control min-h-24 resize-y rounded-lg px-3.5 py-2.5 text-base sm:text-sm';
+        'field-control short-laptop-textarea min-h-20 resize-y rounded-lg px-3 py-2 text-base sm:text-sm';
     }
 
     const err = document.createElement('p');
@@ -211,6 +223,10 @@ export function createContactSection(
     autocomplete: 'email',
     errorText: 'Enter a valid email address (for example, name@domain.com).',
   });
+
+  const topFieldsRow = document.createElement('div');
+  topFieldsRow.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
+  topFieldsRow.append(nameField.wrap, emailField.wrap);
 
   const msgField = makeField({
     id: 'contact-message',
@@ -261,12 +277,12 @@ export function createContactSection(
   }
 
   const submitRow = document.createElement('div');
-  submitRow.className = 'flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between';
+  submitRow.className = 'flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-between';
 
   const submitBtn = document.createElement('button');
   submitBtn.type = 'submit';
   submitBtn.className =
-    'accent-cta active:scale-[0.98] inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-md disabled:cursor-not-allowed disabled:opacity-65';
+    'accent-cta tactile-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-65';
   submitBtn.textContent = 'Send Message';
 
   const statusWrap = document.createElement('div');
@@ -279,12 +295,12 @@ export function createContactSection(
   const mailFallbackBtn = document.createElement('a');
   mailFallbackBtn.hidden = true;
   mailFallbackBtn.className =
-    'accent-text accent-border inline-flex min-h-9 items-center gap-1.5 rounded-md border bg-white/5 px-3 py-1 font-mono text-xs font-medium hover:bg-white/10';
+    'accent-warm-text accent-border inline-flex min-h-9 items-center gap-1.5 rounded-md border bg-white/5 px-3 py-1 font-mono text-xs font-medium hover:bg-white/10';
   mailFallbackBtn.textContent = 'Open in Mail App';
 
   statusWrap.append(formStatus, mailFallbackBtn);
   submitRow.append(submitBtn, statusWrap);
-  form.append(honeypot, nameField.wrap, emailField.wrap, msgField.wrap, submitRow);
+  form.append(honeypot, topFieldsRow, msgField.wrap, submitRow);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -366,12 +382,12 @@ export function createContactSection(
     }
   });
 
-  contactCard.append(introLine, actionStack, copyStatus, form);
+  contactCard.append(introLine, actionStack, form);
 
-  // Quiet minimal footer closing the voyage cleanly
+  // Quiet minimal footer closing the voyage cleanly above the bottom dock
   const footer = document.createElement('footer');
   footer.className =
-    'hero-copy-shadow mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(244,240,230,0.12)] pt-5 font-mono text-xs text-[#C4BEB2]';
+    'hero-copy-shadow mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(244,240,230,0.12)] pt-4 pb-2 font-mono text-xs text-[#C4BEB2]';
 
   const footerMeta = document.createElement('p');
   footerMeta.className = 'flex flex-wrap items-center gap-x-2.5 gap-y-1';
@@ -391,7 +407,7 @@ export function createContactSection(
 
   const backToTopLink = document.createElement('a');
   backToTopLink.href = `#${CHAPTERS[0].sectionId}`;
-  backToTopLink.className = 'accent-warm-text transition-colors hover:text-[#F4F0E6]';
+  backToTopLink.className = 'accent-warm-text tactile-press transition-colors hover:text-[#F4F0E6]';
   backToTopLink.textContent = '↑ Back to Top';
   if (onBackToTop) {
     backToTopLink.addEventListener('click', (e) => {

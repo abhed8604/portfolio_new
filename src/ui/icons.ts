@@ -188,6 +188,12 @@ export function chevronRightIcon(className: string): SVGSVGElement {
   ]);
 }
 
+export function chevronLeftIcon(className: string): SVGSVGElement {
+  return createSvg('0 0 24 24', className, [
+    { tag: 'path', attrs: { d: 'M15 6l-6 6 6 6' } },
+  ]);
+}
+
 export function pauseIcon(className: string): SVGSVGElement {
   return createSvg('0 0 24 24', className, [
     { tag: 'line', attrs: { x1: '9', y1: '6', x2: '9', y2: '18' } },

@@ -7,8 +7,12 @@ uniform float uTime;
 uniform float uAspect;
 uniform vec2 uPointer;
 uniform float uHorizonY;
+uniform float uLayoutMode;
+uniform float uContentEdgeX;
 uniform float uScrollProgress;
 uniform float uTransitionMist;
+uniform float uWaveSpeed;
+uniform float uWaveAmp;
 uniform float uChapterWeights[5];
 
 uniform vec3 uSkyZenith;
@@ -91,15 +95,19 @@ vec4 sampleIslandSprite(
   vec2 midParallax,
   out vec2 outIslandUv
 ) {
-  float isDesktop = step(1.1, uAspect);
-  float maxW = mix(0.94, 0.56, isDesktop);
-  float boxH = min(0.36, maxW * uAspect / max(0.25, islandAspect));
+  float isWide = step(1.5, uLayoutMode);
+  float isTablet = step(0.5, uLayoutMode) * (1.0 - isWide);
+  float effectiveAspect = min(uAspect, 2.15);
+  float maxW = isWide > 0.5 ? 0.54 : (isTablet > 0.5 ? 0.78 : 0.86);
+  float boxH = min(0.36, maxW * effectiveAspect / max(0.25, islandAspect));
   float boxW = boxH * islandAspect / uAspect;
-  float centerX = mix(0.50, 0.68, isDesktop) + panX + midParallax.x;
+  float desktopCenterX = mix(clamp(uContentEdgeX, 0.25, 0.55), 1.0, 0.54);
+  float centerX = mix(0.54, desktopCenterX, isWide) + panX + midParallax.x;
+  float mistLift = uTransitionMist * 0.015;
 
   vec2 islandUv = vec2(
     (uv.x - (centerX - boxW * 0.5)) / max(0.001, boxW),
-    (uv.y - uHorizonY) / max(0.001, boxH)
+    (uv.y - (uHorizonY - mistLift)) / max(0.001, boxH)
   );
   outIslandUv = islandUv;
 
@@ -116,7 +124,7 @@ vec3 paintFarHorizon(vec2 uv, vec3 sky, vec3 horizonMistColor, vec2 farParallax)
   float fx = uv.x + farParallax.x;
   float fy = uv.y - uHorizonY + farParallax.y * 0.35;
   float skyT = clamp((uv.y - uHorizonY) / max(0.001, 1.0 - uHorizonY), 0.0, 1.0);
-  float isDesktop = step(1.1, uAspect);
+  float isDesktop = step(1.5, uLayoutMode);
 
   // Ch 0: Soft East Blue distant coastal headlands
   float ridgeNoise = fbm(vec2(fx * 6.5, 2.1));
@@ -277,7 +285,7 @@ vec3 paintSingleIsland(
           float distL = length(fract(lanternGrid) - center);
           float pulse = 0.82 + 0.18 * sin(uTime * (1.25 + rnd * 1.4) + rnd * 25.0);
           float glow = exp(-distL * distL * 20.0) * pulse;
-          paintedIsland += vec3(2.20, 1.28, 0.48) * glow * cliffLanterns * lanternIntensity;
+          paintedIsland += vec3(0.95, 0.52, 0.24) * glow * cliffLanterns * lanternIntensity * (1.0 - uTransitionMist * 0.45);
         }
       }
     }
@@ -299,18 +307,6 @@ vec3 paintSingleIsland(
     float beaconPulse = 0.82 + 0.18 * sin(uTime * 1.35);
     float beaconGlow = exp(-pierDist * pierDist * 260.0) + exp(-pierDist * pierDist * 45.0) * 0.42;
     result += vec3(2.25, 1.44, 0.52) * beaconGlow * beaconPulse * wDawn * lanternIntensity * opacity;
-  }
-
-  // Ch 2: Flanking Torii Shrine Lanterns on island-sakura right promontory (0.718, 0.215) & (0.792, 0.205)
-  float wWano = clamp(1.0 - abs(storyIdx - 2.0), 0.0, 1.0);
-  if (inIslandBox && cliffLanterns > 0.005 && wWano > 0.01) {
-    vec2 toriiL = vec2((islandUv.x - 0.718) * islandAspect, islandUv.y - 0.215);
-    vec2 toriiR = vec2((islandUv.x - 0.792) * islandAspect, islandUv.y - 0.205);
-    float pulseL = 0.84 + 0.16 * sin(uTime * 1.4 + 0.8);
-    float pulseR = 0.84 + 0.16 * sin(uTime * 1.3 + 3.1);
-    float gL = (exp(-dot(toriiL, toriiL) * 260.0) + exp(-dot(toriiL, toriiL) * 46.0) * 0.36) * pulseL;
-    float gR = (exp(-dot(toriiR, toriiR) * 260.0) + exp(-dot(toriiR, toriiR) * 46.0) * 0.36) * pulseR;
-    result += vec3(2.22, 1.30, 0.52) * (gL + gR) * cliffLanterns * lanternIntensity * wWano * opacity;
   }
 
   // Ch 0: 3 peaceful gliding News Coo gulls above upper sky
@@ -540,16 +536,18 @@ void main() {
   if (vUv.y >= uHorizonY) {
     outCol = sampleSkyAndIsland(vUv, sunPos, horizonMistColor);
   } else {
-    // Layer 5: Multi-plane ocean mirror + sleek horizontal reflection bands + pinpoint glints
-    float d = clamp((uHorizonY - vUv.y) / max(0.001, uHorizonY), 0.0, 1.0);
-    float waveAmp = mix(0.18, 1.35, d);
-    float primaryWobble = sin(vUv.y * 44.0 - uTime * 0.92) * 0.0048;
-    float secondaryWobble = sin(vUv.y * 86.0 + uTime * 0.72 + vUv.x * 7.5) * 0.0020;
+    // Layer 5: Perspective-foreshortened ocean mirror + per-chapter wave chop + pinpoint glitter path
+    float depth = max(0.008, uHorizonY - vUv.y);
+    float d = clamp(depth / max(0.001, uHorizonY), 0.0, 1.0);
+    float waveAmp = mix(0.18, 1.35, d) * uWaveAmp;
+    float waveRipple = sin(depth * 180.0 - uTime * (1.15 * uWaveSpeed) + vUv.x * 9.0) * 0.0036 * depth * 2.2;
+    float primaryWobble = sin(vUv.y * 44.0 - uTime * (0.92 * uWaveSpeed)) * 0.0044;
+    float secondaryWobble = sin(vUv.y * 86.0 + uTime * (0.72 * uWaveSpeed) + vUv.x * 7.5) * 0.0018;
     float rippleNoise =
-      (valueNoise(vec2(vUv.x * 11.0 + uTime * 0.14, log(d + 0.04) * 5.0 - uTime * 0.34)) - 0.5) * 0.0048;
+      (valueNoise(vec2(vUv.x * 11.0 + uTime * 0.14 * uWaveSpeed, log(d + 0.04) * 5.0 - uTime * 0.34 * uWaveSpeed)) - 0.5) * 0.0048;
 
     vec2 reflUv = vec2(
-      vUv.x + (primaryWobble + secondaryWobble + rippleNoise) * waveAmp,
+      vUv.x + (primaryWobble + secondaryWobble + rippleNoise + waveRipple) * waveAmp,
       uHorizonY + (uHorizonY - vUv.y) * 0.92
     );
 
@@ -583,32 +581,6 @@ void main() {
     vec3 waterSpec = min(uSunColor * (sleekStreak * 0.42 + pinpoint * 1.18 * sunColZone), vec3(1.12));
     ocean += waterSpec;
     ocean += mix(uWaterNear * 1.15, uSunColor, 0.24) * crest * (0.04 + 0.10 * smoothstep(0.44, 1.0, d));
-
-    // Ch 2 (Wano): 6 softly bobbing Toro Nagashi floating paper lanterns + Nyquist-safe reflections
-    if (uChapterWeights[2] > 0.005 && vUv.y < 0.25) {
-      float spanMin = mix(0.16, 0.50, step(1.1, uAspect));
-      float spanW = 0.94 - spanMin;
-      vec3 glowAcc = vec3(0.0);
-      for (int i = 0; i < 6; i++) {
-        float fi = float(i);
-        float lx = spanMin + fract(fi * 0.185 - uTime * (0.0065 + fi * 0.0008)) * spanW;
-        float ly = 0.060 + mod(fi * 0.058, 0.145) + sin(uTime * 0.85 + fi * 1.9) * 0.0045;
-        float edgeFade = smoothstep(spanMin, spanMin + 0.06, lx) * smoothstep(0.95, 0.88, lx);
-
-        vec2 lDelta = vec2((vUv.x - lx) * uAspect, vUv.y - ly);
-        float lCore = exp(-dot(lDelta, lDelta) * 2800.0);
-        float lAura = exp(-dot(lDelta, lDelta) * 260.0) * 0.48;
-
-        float underFlag = step(vUv.y, ly);
-        float rDx = (vUv.x - lx) * uAspect;
-        float rDy = max(0.0, ly - vUv.y);
-        float reflRipple = 0.65 + 0.35 * sin(rDy * 80.0 - uTime * 1.4 + fi * 3.0);
-        float reflBeam = exp(-(rDx * rDx) * 4200.0) * exp(-rDy * 34.0) * underFlag * reflRipple;
-
-        glowAcc += vec3(2.40, 1.12, 0.36) * (lCore + lAura + reflBeam * 0.78) * edgeFade;
-      }
-      ocean += glowAcc * uChapterWeights[2];
-    }
 
     outCol = ocean;
   }

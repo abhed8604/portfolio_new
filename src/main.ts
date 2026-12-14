@@ -7,7 +7,7 @@ import {
   type NavSectionId,
   type ScrollChapterController,
 } from './scroll/chapters';
-import { createCaseStudyView } from './ui/caseStudy';
+import { createCaseStudyView, type CaseStudyHandle } from './ui/caseStudy';
 import { renderPortfolio } from './ui/renderPortfolio';
 
 function enableWebglFallback(canvas: HTMLCanvasElement): void {
@@ -16,7 +16,7 @@ function enableWebglFallback(canvas: HTMLCanvasElement): void {
 }
 
 function parseLogSlug(hash: string): string | null {
-  const match = /^#\/log\/([a-z0-9-]+)$/i.exec(hash.trim());
+  const match = /^#\/?log\/([a-z0-9-]+)$/i.exec(hash.trim());
   return match ? match[1].toLowerCase() : null;
 }
 
@@ -43,8 +43,8 @@ async function bootstrap(): Promise<void> {
     veil.classList.remove('opacity-100');
     veil.classList.add('opacity-0');
     window.setTimeout(() => {
-      veil.hidden = true;
-    }, 340);
+      veil.remove();
+    }, 380);
   };
 
   // 3-second safety timeout guarantees the canvas veil never traps the page
@@ -54,6 +54,7 @@ async function bootstrap(): Promise<void> {
   let chapters: ScrollChapterController | null = null;
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let motionEnabled = !reducedMotionQuery.matches;
+  document.body.classList.toggle('motion-paused', !motionEnabled);
 
   const caseStudyHost = document.createElement('div');
   caseStudyHost.id = 'case-study-root';
@@ -61,6 +62,7 @@ async function bootstrap(): Promise<void> {
   root.after(caseStudyHost);
 
   const navigateToSection = (navId: NavSectionId) => {
+    ui.markRevealInstant();
     if (parseLogSlug(window.location.hash) !== null) {
       window.location.hash = `#${navId}`;
       window.setTimeout(() => chapters?.scrollToSection(navId), 30);
@@ -68,6 +70,8 @@ async function bootstrap(): Promise<void> {
     }
     chapters?.scrollToSection(navId);
   };
+
+  let lastFocusBeforeLog: HTMLElement | null = null;
 
   const ui = renderPortfolio({
     root,
@@ -78,6 +82,7 @@ async function bootstrap(): Promise<void> {
     onNavigateNav: navigateToSection,
     onToggleMotion() {
       motionEnabled = !motionEnabled;
+      document.body.classList.toggle('motion-paused', !motionEnabled);
       engine?.setMotionEnabled(motionEnabled);
       ui.setMotionState(motionEnabled);
     },
@@ -85,6 +90,9 @@ async function bootstrap(): Promise<void> {
       engine?.setUiScrim(active ? 0 : 1);
     },
     onOpenLog(slug: string) {
+      if (document.activeElement instanceof HTMLElement) {
+        lastFocusBeforeLog = document.activeElement;
+      }
       window.location.hash = `#/log/${slug}`;
     },
     onContactSignal() {
@@ -93,6 +101,7 @@ async function bootstrap(): Promise<void> {
   });
 
   let currentLogSlug: string | null = null;
+  let activeCaseStudy: CaseStudyHandle | null = null;
   let isChartRoomMode = false;
 
   const syncRoute = (): void => {
@@ -101,23 +110,24 @@ async function bootstrap(): Promise<void> {
 
     if (matchedProject) {
       isChartRoomMode = true;
+      document.documentElement.dataset.view = 'log';
       ui.setVoyageVisible(false);
       chapters?.setActive(false);
       engine?.setChartRoom(true);
 
       if (currentLogSlug !== matchedProject.slug) {
         currentLogSlug = matchedProject.slug;
-        caseStudyHost.replaceChildren(
-          createCaseStudyView({
-            project: matchedProject,
-            onBackToVoyage() {
-              window.location.hash = '#projects';
-            },
-            onSelectLog(nextSlug: string) {
-              window.location.hash = `#/log/${nextSlug}`;
-            },
-          }),
-        );
+        activeCaseStudy?.dispose();
+        activeCaseStudy = createCaseStudyView({
+          project: matchedProject,
+          onBackToVoyage() {
+            window.location.hash = '#projects';
+          },
+          onSelectLog(nextSlug: string) {
+            window.location.hash = `#/log/${nextSlug}`;
+          },
+        });
+        caseStudyHost.replaceChildren(activeCaseStudy.element);
       }
       caseStudyHost.hidden = false;
       document.title = `${matchedProject.title} — Ship's Log · Abhed Srivastava`;
@@ -129,6 +139,9 @@ async function bootstrap(): Promise<void> {
     const wasInCaseStudy = currentLogSlug !== null;
     currentLogSlug = null;
     isChartRoomMode = false;
+    delete document.documentElement.dataset.view;
+    activeCaseStudy?.dispose();
+    activeCaseStudy = null;
     caseStudyHost.hidden = true;
     caseStudyHost.replaceChildren();
     ui.setVoyageVisible(true);
@@ -139,18 +152,40 @@ async function bootstrap(): Promise<void> {
     if (wasInCaseStudy) {
       const targetId = parseSectionHash(window.location.hash);
       if (targetId) {
+        ui.markRevealInstant();
         window.requestAnimationFrame(() => chapters?.scrollToSection(targetId));
+      }
+      if (lastFocusBeforeLog?.isConnected) {
+        const toFocus = lastFocusBeforeLog;
+        lastFocusBeforeLog = null;
+        window.requestAnimationFrame(() => toFocus.focus());
       }
     }
   };
 
+  const handleGlobalKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && isChartRoomMode) {
+      window.location.hash = '#projects';
+    }
+  };
+
   window.addEventListener('hashchange', syncRoute);
+  window.addEventListener('keydown', handleGlobalKey);
   syncRoute();
 
   try {
-    engine = await DotMatrixEngine.create(canvas, {
-      initialClimate: 0,
-    });
+    const fontsReady = document.fonts?.ready
+      ? Promise.race([
+          document.fonts.ready,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 450)),
+        ])
+      : Promise.resolve();
+
+    const [createdEngine] = await Promise.all([
+      DotMatrixEngine.create(canvas, { initialClimate: 0 }),
+      fontsReady,
+    ]);
+    engine = createdEngine;
   } catch (error) {
     console.warn('WebGL2 engine initialization skipped; using CSS fallback:', error);
     enableWebglFallback(canvas);
@@ -160,9 +195,11 @@ async function bootstrap(): Promise<void> {
   }
 
   window.clearTimeout(veilSafetyTimer);
+  engine.startReveal();
   dismissVeil();
 
   motionEnabled = engine.getState().motionEnabled;
+  document.body.classList.toggle('motion-paused', !motionEnabled);
   ui.setMotionState(motionEnabled);
   engine.setChartRoom(isChartRoomMode);
 
@@ -179,6 +216,7 @@ async function bootstrap(): Promise<void> {
   } else {
     const initialSection = parseSectionHash(window.location.hash);
     if (initialSection && initialSection !== CHAPTERS[0].sectionId) {
+      ui.markRevealInstant();
       window.requestAnimationFrame(() => chapters?.scrollToSection(initialSection));
     }
   }
@@ -190,7 +228,9 @@ async function bootstrap(): Promise<void> {
     }
     const needleAngle = chapters.getNeedleAngleDeg();
     const rot = `rotate(${needleAngle.toFixed(1)}deg)`;
-    ui.needleEl.style.transform = rot;
+    if (!ui.isDockHoverActive()) {
+      ui.needleEl.style.transform = rot;
+    }
     ui.mobileNeedleEl.style.transform = rot;
     if (!supportsCssScrollTimeline) {
       ui.progressBarEl.style.transform = `scaleX(${chapters.getScrollProgress().toFixed(4)})`;
@@ -201,6 +241,7 @@ async function bootstrap(): Promise<void> {
 
   const handleReducedMotionChange = (event: MediaQueryListEvent) => {
     motionEnabled = !event.matches;
+    document.body.classList.toggle('motion-paused', !motionEnabled);
     ui.setMotionState(motionEnabled);
     syncCompassIndicators();
   };
@@ -215,7 +256,9 @@ async function bootstrap(): Promise<void> {
       window.clearTimeout(veilSafetyTimer);
       window.clearInterval(compassInterval);
       window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('keydown', handleGlobalKey);
       reducedMotionQuery.removeEventListener('change', handleReducedMotionChange);
+      activeCaseStudy?.dispose();
       chapters?.dispose();
       engine?.dispose();
       ui.dispose();

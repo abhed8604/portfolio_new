@@ -21,12 +21,13 @@ export function computeGridMetrics(cssW: number, cssH: number): GridMetrics {
   const safeW = Math.max(1, cssW);
   const safeH = Math.max(1, cssH);
   const cellSize = safeW < 768 ? TUNING.mobileCellSize : TUNING.desktopCellSize;
+  const maxCells = safeW < 1024 ? TUNING.maxCellsMobile : TUNING.maxCells;
 
   let gridW = Math.max(48, Math.round(safeW / cellSize));
   let gridH = Math.max(48, Math.round(safeH / cellSize));
 
-  if (gridW * gridH > TUNING.maxCells) {
-    const scale = Math.sqrt(TUNING.maxCells / (gridW * gridH));
+  if (gridW * gridH > maxCells) {
+    const scale = Math.sqrt(maxCells / (gridW * gridH));
     gridW = Math.max(48, Math.floor(gridW * scale));
     gridH = Math.max(48, Math.floor(gridH * scale));
   }

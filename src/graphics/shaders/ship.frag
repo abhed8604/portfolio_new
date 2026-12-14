@@ -20,6 +20,7 @@ uniform vec2 uSunPos;
 uniform float uLanternIntensity;
 uniform float uStarIntensity;
 uniform float uSignalPulse;
+uniform float uScrollVelocity;
 
 out vec4 fragColor;
 
@@ -101,16 +102,20 @@ void main() {
     reflCol = mix(reflCol, vec3(0.03, 0.06, 0.11), contactBand * 0.46);
     outAlpha = max(outAlpha, contactBand * 0.40);
 
-    // Trailing wake shimmer (daylight azure foam -> Calm Belt bioluminescent cyan)
-    float wakeBand = smoothstep(0.014, 0.0, distBelow);
+    // Trailing V-chevron wake + bow-lantern glow (boosted subtly by scroll velocity)
+    float wakeBoost = 1.0 + min(0.55, abs(uScrollVelocity) * 0.45);
+    float wakeBand = smoothstep(0.016, 0.0, distBelow);
     float wakeLength = smoothstep(0.04, 0.24, clampedUv.x) * smoothstep(0.84, 0.52, clampedUv.x);
     float wakeRipple = 0.62 + 0.38 * sin(clampedUv.x * 44.0 - uTime * 1.65);
     float bioBlend = smoothstep(0.25, 0.90, uStarIntensity);
-    float wakeAlpha = wakeBand * wakeLength * wakeRipple * 0.42 * mix(1.0, 1.32, uStarIntensity);
+    float wakeAlpha = wakeBand * wakeLength * wakeRipple * 0.42 * mix(1.0, 1.32, uStarIntensity) * wakeBoost;
     vec3 dayWake = mix(uWaterNear * 1.28, uSkyHorizon, 0.54);
     vec3 nightBioWake = vec3(0.32, 1.44, 1.54);
     vec3 wakeCol = mix(dayWake, nightBioWake, bioBlend) * mix(1.0, 1.52, bioBlend);
     wakeCol += vec3(1.55, 1.05, 0.42) * uSignalPulse * 0.72;
+    // Bow-lantern reflection pool near forward hull
+    float bowGlow = exp(-pow((clampedUv.x - 0.72) * 7.5, 2.0)) * smoothstep(0.045, 0.0, distBelow) * uLanternIntensity * 0.32;
+    reflCol += vec3(1.45, 0.95, 0.38) * bowGlow;
 
     reflCol = mix(reflCol, wakeCol, clamp((wakeAlpha + uSignalPulse * wakeBand * wakeLength * 0.25) * 1.35, 0.0, 0.84));
     outAlpha = max(outAlpha, wakeAlpha);
